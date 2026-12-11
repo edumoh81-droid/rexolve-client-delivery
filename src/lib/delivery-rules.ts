@@ -4,13 +4,14 @@
 export type UnlockInput = {
   status: "draft" | "ready" | "delivered" | "archived";
   payment_required: boolean;
-  outstanding_balance: number;
+  /** null only if the database could not compute it; treated as still owing. */
+  outstanding_balance: number | null;
 };
 
 /** Files unlock only when the project is published and nothing is owed (or payment isn't required). */
 export function isProjectUnlocked(p: UnlockInput): boolean {
   if (p.status === "draft" || p.status === "archived") return false;
-  return !p.payment_required || p.outstanding_balance <= 0;
+  return !p.payment_required || (p.outstanding_balance !== null && p.outstanding_balance <= 0);
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
