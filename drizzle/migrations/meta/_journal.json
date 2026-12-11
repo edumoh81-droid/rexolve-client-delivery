@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797031288880,
+      "tag": "0000_rexolve_drop_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797031314107,
+      "tag": "0001_project_files_storage_access",
+      "breakpoints": true
+    }
+  ]
+}
