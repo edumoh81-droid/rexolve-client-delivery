@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as DeliveryTokenRouteImport } from './routes/delivery.$token'
+import { Route as DeliveryReturnRouteImport } from './routes/delivery.return'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminCertificatesRouteImport } from './routes/_authenticated/admin.certificates'
 import { Route as AuthenticatedAdminChangePasswordRouteImport } from './routes/_authenticated/admin.change-password'
@@ -43,6 +46,21 @@ const AuthRoute = AuthRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeliveryTokenRoute = DeliveryTokenRouteImport.update({
+  id: '/delivery/$token',
+  path: '/delivery/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeliveryReturnRoute = DeliveryReturnRouteImport.update({
+  id: '/delivery/return',
+  path: '/delivery/return',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -120,6 +138,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/verify': typeof VerifyRoute
+  '/delivery/$token': typeof DeliveryTokenRoute
+  '/delivery/return': typeof DeliveryReturnRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/admin/change-password': typeof AuthenticatedAdminChangePasswordRoute
   '/admin/deliveries': typeof AuthenticatedAdminDeliveriesRoute
@@ -137,6 +158,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/verify': typeof VerifyRoute
+  '/delivery/$token': typeof DeliveryTokenRoute
+  '/delivery/return': typeof DeliveryReturnRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/admin/change-password': typeof AuthenticatedAdminChangePasswordRoute
   '/admin/deliveries': typeof AuthenticatedAdminDeliveriesRoute
@@ -156,6 +180,9 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/verify': typeof VerifyRoute
+  '/delivery/$token': typeof DeliveryTokenRoute
+  '/delivery/return': typeof DeliveryReturnRoute
   '/_authenticated/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/_authenticated/admin/change-password': typeof AuthenticatedAdminChangePasswordRoute
   '/_authenticated/admin/deliveries': typeof AuthenticatedAdminDeliveriesRoute
@@ -175,6 +202,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/verify'
+    | '/delivery/$token'
+    | '/delivery/return'
     | '/admin/certificates'
     | '/admin/change-password'
     | '/admin/deliveries'
@@ -192,6 +222,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/verify'
+    | '/delivery/$token'
+    | '/delivery/return'
     | '/admin/certificates'
     | '/admin/change-password'
     | '/admin/deliveries'
@@ -210,6 +243,9 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/verify'
+    | '/delivery/$token'
+    | '/delivery/return'
     | '/_authenticated/admin/certificates'
     | '/_authenticated/admin/change-password'
     | '/_authenticated/admin/deliveries'
@@ -229,6 +265,9 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  VerifyRoute: typeof VerifyRoute
+  DeliveryTokenRoute: typeof DeliveryTokenRoute
+  DeliveryReturnRoute: typeof DeliveryReturnRoute
   ApiPublicBootstrapAdminRoute: typeof ApiPublicBootstrapAdminRoute
   ApiPublicFlutterwaveWebhookRoute: typeof ApiPublicFlutterwaveWebhookRoute
 }
@@ -261,6 +300,27 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delivery/$token': {
+      id: '/delivery/$token'
+      path: '/delivery/$token'
+      fullPath: '/delivery/$token'
+      preLoaderRoute: typeof DeliveryTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delivery/return': {
+      id: '/delivery/return'
+      path: '/delivery/return'
+      fullPath: '/delivery/return'
+      preLoaderRoute: typeof DeliveryReturnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -385,6 +445,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  VerifyRoute: VerifyRoute,
+  DeliveryTokenRoute: DeliveryTokenRoute,
+  DeliveryReturnRoute: DeliveryReturnRoute,
   ApiPublicBootstrapAdminRoute: ApiPublicBootstrapAdminRoute,
   ApiPublicFlutterwaveWebhookRoute: ApiPublicFlutterwaveWebhookRoute,
 }
