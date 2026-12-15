@@ -30,12 +30,10 @@ const credentials = z.object({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -46,7 +44,6 @@ function AuthPage() {
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     const parsed = credentials.safeParse({ email, password });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check your details");
@@ -69,79 +66,33 @@ function AuthPage() {
     await navigate({ to: "/admin", replace: true });
   }
 
-  async function sendReset(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    const parsed = z.string().trim().email().safeParse(email);
-    if (!parsed.success) {
-      setError("Enter a valid email address");
-      return;
-    }
-    setBusy(true);
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setBusy(false);
-    if (resetError) {
-      setError("We couldn't send the reset email. Please try again shortly.");
-      return;
-    }
-    setNotice("If that address belongs to an administrator, a reset link is on its way.");
-  }
-
   return (
-    <AuthLayout
-      title={mode === "signin" ? "Administrator sign in" : "Reset your password"}
-      subtitle={
-        mode === "signin"
-          ? "Use the account issued to you by Rexolve Drop."
-          : "We'll email you a link to choose a new password."
-      }
-    >
-      <form onSubmit={mode === "signin" ? signIn : sendReset} className="space-y-4" noValidate>
+    <AuthLayout title="Administrator sign in" subtitle="Use the account issued to you by Rexolve Drop.">
+      <form onSubmit={signIn} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
           <Input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        {mode === "signin" ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-        ) : null}
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
         {error ? (
           <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </p>
         ) : null}
-        {notice ? (
-          <p role="status" className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">
-            {notice}
-          </p>
-        ) : null}
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : null}
-          {mode === "signin" ? "Sign in" : "Send reset link"}
+          Sign in
         </Button>
       </form>
-      <button
-        type="button"
-        className="mt-5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        onClick={() => {
-          setMode(mode === "signin" ? "forgot" : "signin");
-          setError(null);
-          setNotice(null);
-        }}
-      >
-        {mode === "signin" ? "Forgot your password?" : "Back to sign in"}
-      </button>
     </AuthLayout>
   );
 }

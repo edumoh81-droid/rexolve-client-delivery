@@ -52,7 +52,15 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   );
 }
 
-export function ProjectForm({ project, onSaved }: { project?: Project; onSaved: (project: Project) => void }) {
+export function ProjectForm({
+  project,
+  onSaved,
+  extra,
+}: {
+  project?: Project;
+  onSaved: (project: Project) => void;
+  extra?: React.ReactNode;
+}) {
   const queryClient = useQueryClient();
   const [fields, setFields] = useState<Fields>({
     name: project?.name ?? "",
@@ -257,7 +265,7 @@ export function ProjectForm({ project, onSaved }: { project?: Project; onSaved: 
       </Panel>
 
       <Panel>
-        <PanelHeader title="Preview and handover" description="Shown on the client's delivery page. Screenshots and files are added after saving." />
+        <PanelHeader title="Preview and handover" description="Shown on the client's delivery page." />
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <Field id="preview_url" label="Live preview link (optional)">
             <Input id="preview_url" type="url" placeholder="https://" value={fields.preview_url} onChange={set("preview_url")} />
@@ -276,6 +284,8 @@ export function ProjectForm({ project, onSaved }: { project?: Project; onSaved: 
           </div>
         </div>
       </Panel>
+
+      {extra}
 
       {error ? (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

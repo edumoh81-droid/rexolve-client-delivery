@@ -1,0 +1,1 @@
+alter table public.admin_settings add column owner_password_reset_applied boolean not null default false;

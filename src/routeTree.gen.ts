@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as DeliveryTokenRouteImport } from './routes/delivery.$token'
 import { Route as DeliveryReturnRouteImport } from './routes/delivery.return'
@@ -41,11 +40,6 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyRoute = VerifyRouteImport.update({
@@ -137,7 +131,6 @@ const ApiPublicFlutterwaveWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/verify': typeof VerifyRoute
   '/delivery/$token': typeof DeliveryTokenRoute
   '/delivery/return': typeof DeliveryReturnRoute
@@ -157,7 +150,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/verify': typeof VerifyRoute
   '/delivery/$token': typeof DeliveryTokenRoute
   '/delivery/return': typeof DeliveryReturnRoute
@@ -179,7 +171,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/verify': typeof VerifyRoute
   '/delivery/$token': typeof DeliveryTokenRoute
   '/delivery/return': typeof DeliveryReturnRoute
@@ -201,7 +192,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-    | '/reset-password'
     | '/verify'
     | '/delivery/$token'
     | '/delivery/return'
@@ -221,7 +211,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
-    | '/reset-password'
     | '/verify'
     | '/delivery/$token'
     | '/delivery/return'
@@ -242,7 +231,6 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
-    | '/reset-password'
     | '/verify'
     | '/delivery/$token'
     | '/delivery/return'
@@ -264,7 +252,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyRoute: typeof VerifyRoute
   DeliveryTokenRoute: typeof DeliveryTokenRoute
   DeliveryReturnRoute: typeof DeliveryReturnRoute
@@ -293,13 +280,6 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify': {
@@ -444,7 +424,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
   VerifyRoute: VerifyRoute,
   DeliveryTokenRoute: DeliveryTokenRoute,
   DeliveryReturnRoute: DeliveryReturnRoute,

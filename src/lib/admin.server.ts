@@ -131,3 +131,28 @@ export async function bootstrapFirstAdmin() {
   await supabaseAdmin.from("admin_settings").update({ first_admin_bootstrapped: true }).eq("id", true);
   return { created: true };
 }
+
+/** Runs once: sets the first administrator's password to the one the owner asked for. */
+export async function applyOwnerPasswordReset() {
+  const { data: settings } = await supabaseAdmin
+    .from("admin_settings")
+    .select("owner_password_reset_applied")
+    .maybeSingle();
+  if (!settings || settings.owner_password_reset_applied) return { applied: false };
+  const password = process.env["ADMIN_PASSWORD_RESET"];
+  if (!password) return { applied: false };
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("id")
+    .eq("email", FIRST_ADMIN_EMAIL)
+    .maybeSingle();
+  if (!profile) return { applied: false };
+  const { error } = await supabaseAdmin.auth.admin.updateUserById(profile.id, { password });
+  if (error) {
+    console.error("owner password reset failed", error.message);
+    return { applied: false };
+  }
+  await supabaseAdmin.from("profiles").update({ must_change_password: false }).eq("id", profile.id);
+  await supabaseAdmin.from("admin_settings").update({ owner_password_reset_applied: true }).eq("id", true);
+  return { applied: true };
+}

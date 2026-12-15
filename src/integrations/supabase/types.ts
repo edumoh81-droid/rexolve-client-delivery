@@ -26,6 +26,7 @@ export type Database = {
           notify_admin_on_download: boolean
           notify_admin_on_payment: boolean
           notify_client_on_payment: boolean
+          owner_password_reset_applied: boolean
           product_name: string
           reference_prefix: string
           support_email: string | null
@@ -44,6 +45,7 @@ export type Database = {
           notify_admin_on_download?: boolean
           notify_admin_on_payment?: boolean
           notify_client_on_payment?: boolean
+          owner_password_reset_applied?: boolean
           product_name?: string
           reference_prefix?: string
           support_email?: string | null
@@ -61,6 +63,7 @@ export type Database = {
           notify_admin_on_download?: boolean
           notify_admin_on_payment?: boolean
           notify_client_on_payment?: boolean
+          owner_password_reset_applied?: boolean
           product_name?: string
           reference_prefix?: string
           support_email?: string | null

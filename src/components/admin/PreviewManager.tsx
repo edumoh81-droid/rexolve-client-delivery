@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Images, Loader2, Trash2 } from "lucide-react";
+import { Images, Trash2 } from "lucide-react";
+import { DropZone } from "@/components/admin/DropZone";
 import { toast } from "sonner";
 import { EmptyState, Panel, PanelHeader } from "@/components/admin/page";
 import { Button } from "@/components/ui/button";
@@ -10,14 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { previewsQuery } from "@/lib/admin-data";
 import { STORAGE_BUCKET, type ProjectPreview } from "@/lib/types";
-import { storagePath, uploadPrivateFile } from "@/lib/upload";
+import { previewFilesFrom, uploadPreview, type PickedItem } from "@/lib/upload-items";
 
-const MAX_IMAGE = 15 * 1024 * 1024;
-const MAX_VIDEO = 500 * 1024 * 1024;
 
 export function PreviewManager({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ name: string; percent: number } | null>(null);
 
   const previews = useQuery(previewsQuery(projectId));
@@ -37,40 +35,17 @@ export function PreviewManager({ projectId }: { projectId: string }) {
     },
   });
 
-  async function handleFiles(selected: FileList | null) {
-    if (!selected) return;
+  async function handleItems(items: PickedItem[]) {
     const base = previews.data?.length ?? 0;
-    for (const [index, file] of Array.from(selected).entries()) {
-      const isImage = file.type.startsWith("image/");
-      const isVideo = file.type === "video/mp4" || file.type === "video/webm";
-      if (!isImage && !isVideo) {
-        toast.error(`${file.name}: use an image, or an MP4 or WebM video.`);
-        continue;
-      }
-      if (file.size > (isImage ? MAX_IMAGE : MAX_VIDEO)) {
-        toast.error(`${file.name} is too large (${isImage ? "15 MB" : "500 MB"} maximum).`);
-        continue;
-      }
-      const path = storagePath(projectId, "previews", file.name);
+    for (const [index, file] of previewFilesFrom(items).entries()) {
       setProgress({ name: file.name, percent: 0 });
       try {
-        await uploadPrivateFile(path, file, (percent) => setProgress({ name: file.name, percent }));
-        const { error } = await supabase.from("project_previews").insert({
-          project_id: projectId,
-          kind: isVideo ? "video" : "screenshot",
-          storage_path: path,
-          sort_order: base + index,
-        });
-        if (error) {
-          await supabase.storage.from(STORAGE_BUCKET).remove([path]);
-          throw new Error(error.message);
-        }
+        await uploadPreview(projectId, file, base + index, (percent) => setProgress({ name: file.name, percent }));
       } catch (e) {
         toast.error(`${file.name}: ${e instanceof Error ? e.message : "upload failed"}`);
       }
     }
     setProgress(null);
-    if (inputRef.current) inputRef.current.value = "";
     await queryClient.invalidateQueries({ queryKey: ["projects", projectId, "previews"] });
   }
 
@@ -85,7 +60,10 @@ export function PreviewManager({ projectId }: { projectId: string }) {
   async function remove(preview: ProjectPreview) {
     if (!window.confirm("Remove this preview from the client page?")) return;
     const { error } = await supabase.from("project_previews").delete().eq("id", preview.id);
-    if (error) return toast.error("We couldn't remove that preview.");
+    if (error) {
+      toast.error("We couldn't remove that preview.");
+      return;
+    }
     await supabase.storage.from(STORAGE_BUCKET).remove([preview.storage_path]);
     await queryClient.invalidateQueries({ queryKey: ["projects", projectId, "previews"] });
   }
@@ -95,24 +73,20 @@ export function PreviewManager({ projectId }: { projectId: string }) {
       <PanelHeader
         title="Screenshots and demo videos"
         description="Clients see these before paying, so show the finished work without giving it away."
-        action={
-          <>
-            <Button size="sm" variant="outline" disabled={progress !== null} onClick={() => inputRef.current?.click()}>
-              {progress ? <Loader2 className="animate-spin" /> : <ImagePlus />}
-              Add previews
-            </Button>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept="image/*,video/mp4,video/webm"
-              className="sr-only"
-              aria-label="Add screenshots or videos"
-              onChange={(e) => void handleFiles(e.target.files)}
-            />
+      />
           </>
         }
       />
+      <div className="border-b p-5">
+        <DropZone
+          name="previews"
+          title="Drop screenshots or videos here"
+          hint="Images, and MP4 or WebM videos. You can drop a whole folder of screenshots."
+          accept="image/*,video/mp4,video/webm"
+          disabled={progress !== null}
+          onItems={(items) => void handleItems(items)}
+        />
+      </div>
       {progress ? (
         <div className="border-b px-5 py-3">
           <p className="truncate text-xs text-muted-foreground">

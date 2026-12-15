@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, FileArchive, Loader2, Trash2, UploadCloud, XCircle } from "lucide-react";
+import { CheckCircle2, Download, FileArchive, Loader2, Trash2, XCircle } from "lucide-react";
+import { DropZone } from "@/components/admin/DropZone";
 import { toast } from "sonner";
 import { EmptyState, LoadError, Panel, PanelHeader, RowsSkeleton } from "@/components/admin/page";
 import { Button } from "@/components/ui/button";
@@ -12,75 +13,75 @@ import { supabase } from "@/integrations/supabase/client";
 import { filesQuery, logAdminActivity } from "@/lib/admin-data";
 import { fileTypeLabel, formatBytes } from "@/lib/format";
 import { FILE_CATEGORIES, STORAGE_BUCKET, type FileCategory, type ProjectFile } from "@/lib/types";
-import { startDownload, storagePath, uploadPrivateFile, uploadProblem } from "@/lib/upload";
+import { startDownload } from "@/lib/upload";
+import { uploadDeliverable, type PickedItem, type UploadStage } from "@/lib/upload-items";
 
-type UploadItem = { id: string; name: string; size: number; percent: number; state: "uploading" | "done" | "error"; error?: string };
+export type UploadItem = {
+  id: string;
+  name: string;
+  percent: number;
+  stage: UploadStage;
+  state: "waiting" | "working" | "done" | "error";
+  error?: string;
+};
 
 export function FileManager({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const files = useQuery(filesQuery(projectId));
-  const inputRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<FileCategory>("source");
-  const [description, setDescription] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const patch = (id: string, change: Partial<UploadItem>) =>
     setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...change } : u)));
 
-  async function handleFiles(selected: FileList | null) {
-    if (!selected || selected.length === 0) return;
-    const chosen = Array.from(selected);
-    const baseOrder = files.data?.length ?? 0;
-    let uploaded = 0;
-    for (const [index, file] of chosen.entries()) {
-      const id = crypto.randomUUID();
-      const problem = uploadProblem(file);
-      if (problem) {
-        setUploads((list) => [...list, { id, name: file.name, size: file.size, percent: 0, state: "error", error: problem }]);
-        continue;
-      }
-      setUploads((list) => [...list, { id, name: file.name, size: file.size, percent: 0, state: "uploading" }]);
-      const path = storagePath(projectId, "files", file.name);
+  async function handleItems(items: PickedItem[]) {
+    setBusy(true);
+    setUploads((list) => [
+      ...list,
+      ...items.map((i) => ({
+        id: i.id,
+        name: i.kind === "folder" ? `${i.name} (folder, ${i.files.length} files)` : i.name,
+        percent: 0,
+        stage: "uploading" as const,
+        state: "waiting" as const,
+      })),
+    ]);
+    let order = files.data?.length ?? 0;
+    let stored = 0;
+    for (const item of items) {
+      patch(item.id, { state: "working" });
       try {
-        await uploadPrivateFile(path, file, (percent) => patch(id, { percent }));
-        const { error } = await supabase.from("project_files").insert({
-          project_id: projectId,
-          category,
-          name: file.name,
-          description: description.trim() || null,
-          storage_path: path,
-          size_bytes: file.size,
-          mime_type: file.type || null,
-          sort_order: baseOrder + index,
-        });
-        if (error) {
-          await supabase.storage.from(STORAGE_BUCKET).remove([path]);
-          throw new Error(error.message);
-        }
-        uploaded++;
-        patch(id, { percent: 100, state: "done" });
+        const count = await uploadDeliverable(projectId, item, category, order, (percent, stage) =>
+          patch(item.id, { percent, stage }),
+        );
+        order += count;
+        stored += count;
+        patch(item.id, { percent: 100, state: "done" });
       } catch (e) {
-        patch(id, { state: "error", error: e instanceof Error ? e.message : "Upload failed." });
+        patch(item.id, { state: "error", error: e instanceof Error ? e.message : "Upload failed." });
       }
     }
-    if (inputRef.current) inputRef.current.value = "";
-    if (uploaded > 0) {
-      setDescription("");
-      await logAdminActivity(projectId, "files_uploaded", `${uploaded} file${uploaded === 1 ? "" : "s"} uploaded`);
+    setBusy(false);
+    if (stored > 0) {
+      await logAdminActivity(projectId, "files_uploaded", `${stored} file${stored === 1 ? "" : "s"} uploaded`);
       await queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
     }
   }
 
   async function update(file: ProjectFile, change: { category?: FileCategory; description?: string | null }) {
     const { error } = await supabase.from("project_files").update(change).eq("id", file.id);
-    if (error) return toast.error("We couldn't save that change.");
+    if (error) toast.error("We couldn't save that change.");
     await queryClient.invalidateQueries({ queryKey: ["projects", projectId, "files"] });
   }
 
   async function remove(file: ProjectFile) {
     if (!window.confirm(`Delete "${file.name}"? Clients will no longer be able to download it.`)) return;
     const { error } = await supabase.from("project_files").delete().eq("id", file.id);
-    if (error) return toast.error("We couldn't delete that file.");
+    if (error) {
+      toast.error("We couldn't delete that file.");
+      return;
+    }
     await supabase.storage.from(STORAGE_BUCKET).remove([file.storage_path]);
     await logAdminActivity(projectId, "file_deleted", `Deleted ${file.name}`);
     await queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
@@ -91,7 +92,10 @@ export function FileManager({ projectId }: { projectId: string }) {
     const { data, error } = await supabase.storage
       .from(STORAGE_BUCKET)
       .createSignedUrl(file.storage_path, 120, { download: file.name });
-    if (error || !data) return toast.error("We couldn't prepare that download.");
+    if (error || !data) {
+      toast.error("We couldn't prepare that download.");
+      return;
+    }
     startDownload(data.signedUrl);
   }
 
@@ -99,9 +103,9 @@ export function FileManager({ projectId }: { projectId: string }) {
     <div className="space-y-5">
       <Panel>
         <PanelHeader title="Upload deliverables" description="Stored privately. Clients can only download after the project is unlocked." />
-        <div className="grid gap-4 p-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
-          <div className="space-y-1.5">
-            <Label htmlFor="file-category">Group</Label>
+        <div className="space-y-4 p-5">
+          <div className="space-y-1.5 sm:max-w-xs">
+            <Label htmlFor="file-category">Add to group</Label>
             <Select value={category} onValueChange={(v) => setCategory(v as FileCategory)}>
               <SelectTrigger id="file-category">
                 <SelectValue />
@@ -115,64 +119,14 @@ export function FileManager({ projectId }: { projectId: string }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="file-description">Description (optional)</Label>
-            <Input
-              id="file-description"
-              placeholder="e.g. Complete source code, ready to deploy"
-              value={description}
-              maxLength={300}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="file-input"
-              className="flex cursor-pointer flex-col items-center rounded-lg border border-dashed border-input bg-muted/40 px-6 py-8 text-center transition-colors hover:bg-muted"
-            >
-              <UploadCloud className="size-6 text-primary" />
-              <span className="mt-2 text-sm font-semibold text-foreground">Choose files to upload</span>
-              <span className="mt-1 text-xs text-muted-foreground">
-                ZIP archives, PDFs, images, videos and documents, up to 5 GB each. You can pick several at once.
-              </span>
-            </label>
-            <input
-              id="file-input"
-              ref={inputRef}
-              type="file"
-              multiple
-              className="sr-only"
-              onChange={(e) => void handleFiles(e.target.files)}
-            />
-          </div>
-          {uploads.length > 0 ? (
-            <ul className="space-y-3 sm:col-span-2" aria-label="Uploads">
-              {uploads.map((u) => (
-                <li key={u.id} className="rounded-lg border px-4 py-3">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                    <p className="truncate text-sm font-medium">{u.name}</p>
-                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {u.state === "uploading" ? (
-                        <>
-                          <Loader2 className="size-3.5 animate-spin" /> {u.percent}%
-                        </>
-                      ) : u.state === "done" ? (
-                        <>
-                          <CheckCircle2 className="size-3.5 text-success" /> Uploaded
-                        </>
-                      ) : (
-                        <>
-                          <XCircle className="size-3.5 text-destructive" /> Failed
-                        </>
-                      )}
-                    </span>
-                  </div>
-                  {u.state === "uploading" ? <Progress value={u.percent} className="mt-2 h-1.5" /> : null}
-                  {u.error ? <p className="mt-1 text-xs text-destructive">{u.error}</p> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <DropZone
+            name="deliverables"
+            title="Drop files or folders here"
+            hint="Any file type, any number of files. A folder is packed into a single ZIP for the client."
+            disabled={busy}
+            onItems={(items) => void handleItems(items)}
+          />
+          {uploads.length > 0 ? <UploadList uploads={uploads} /> : null}
         </div>
       </Panel>
 
@@ -247,5 +201,38 @@ export function FileManager({ projectId }: { projectId: string }) {
         })
       )}
     </div>
+  );
+}
+
+export function UploadList({ uploads }: { uploads: UploadItem[] }) {
+  return (
+    <ul className="space-y-3" aria-label="Uploads">
+      {uploads.map((u) => (
+        <li key={u.id} className="rounded-lg border px-4 py-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <p className="truncate text-sm font-medium">{u.name}</p>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              {u.state === "waiting" ? (
+                "Waiting"
+              ) : u.state === "working" ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" /> {u.stage === "packaging" ? "Packing" : "Uploading"} {u.percent}%
+                </>
+              ) : u.state === "done" ? (
+                <>
+                  <CheckCircle2 className="size-3.5 text-success" /> Uploaded
+                </>
+              ) : (
+                <>
+                  <XCircle className="size-3.5 text-destructive" /> Failed
+                </>
+              )}
+            </span>
+          </div>
+          {u.state === "working" ? <Progress value={u.percent} className="mt-2 h-1.5" /> : null}
+          {u.error ? <p className="mt-1 text-xs text-destructive">{u.error}</p> : null}
+        </li>
+      ))}
+    </ul>
   );
 }

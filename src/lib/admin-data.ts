@@ -128,7 +128,11 @@ export const certificatesQuery = queryOptions({
 
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
-  queryFn: async () => unwrap(await supabase.from("admin_settings").select("*").single()),
+  queryFn: async () => {
+    const { data, error } = await supabase.from("admin_settings").select("*").maybeSingle();
+    if (error || !data) throw new Error(error?.message ?? "Settings not found");
+    return data;
+  },
 });
 
 export async function logAdminActivity(projectId: string, type: string, message: string) {
