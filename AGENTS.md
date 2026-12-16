@@ -33,7 +33,8 @@ use the editor.
 
 - Admin screens read and write through the browser backend client under admin-only access rules; use a server function only for work that needs the service role (delivery links, admin accounts, certificates, payment re-checks). Why: one enforcement point per table.
 - Client portal code never queries the database from the browser: every portal action is a public server function in `src/lib/portal.functions.ts` that first calls `resolveDelivery(token)`. Why: the delivery link is the client's only credential.
-- Unlock, payment-amount and provider-verification decisions live in `src/lib/delivery-rules.ts` (pure, tested in `src/test/delivery-rules.test.ts`); a payment is confirmed only through `settlePayment` → `confirm_payment` in the database. Why: webhook, return page and admin re-check must agree and never double-count.
+- There is no payment system (the owner removed it): a client may download once `isProjectUnlocked` in `src/lib/delivery-rules.ts` says the project is ready. The payment tables and columns are deprecated; do not read or write them.
+- Uploads go through `src/lib/upload-items.ts` (folders become one ZIP) and `uploadPrivateFile`; the app adds no size or count limits of its own.
 - Delivery tokens are looked up by SHA-256 hash; the encrypted copy exists only so admins can re-display the link. Never log or return a token outside admin server functions.
 - Project files and previews live in the private `project-files` bucket and reach clients only as short-lived signed URLs created server-side.
 - The logo is white: render `<Logo />` only on `bg-ink` surfaces.

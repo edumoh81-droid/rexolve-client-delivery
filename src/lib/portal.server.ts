@@ -1,10 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ensureCertificate } from "@/lib/certificates.server";
-import { isProjectUnlocked, resolvePaymentAmount } from "@/lib/delivery-rules";
+import { isProjectUnlocked } from "@/lib/delivery-rules";
 import { logActivity, resolveDelivery, toBrowserUrl } from "@/lib/delivery.server";
-import { createCheckout, flutterwaveStatus } from "@/lib/flutterwave.server";
-import { settlePayment } from "@/lib/payments.server";
 import { STORAGE_BUCKET, type CertificateSnapshot, type FileCategory } from "@/lib/types";
 
 export type PortalDelivery =
@@ -17,7 +14,6 @@ export type PortalDelivery =
         reference: string;
         clientName: string;
         clientOrganization: string | null;
-        hasClientEmail: boolean;
         description: string | null;
         deliveryDate: string | null;
         status: "ready" | "delivered";
@@ -25,19 +21,6 @@ export type PortalDelivery =
         videoUrl: string | null;
         deliveryInstructions: string | null;
       };
-      payment: {
-        currency: string;
-        total: number;
-        paid: number;
-        outstanding: number;
-        status: "unpaid" | "partial" | "paid";
-        required: boolean;
-        allowPartial: boolean;
-        minPartial: number | null;
-        onlineEnabled: boolean;
-      };
-      unlocked: boolean;
-      unlockedAt: string | null;
       files: {
         id: string;
         name: string;
@@ -56,6 +39,7 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
   const resolved = await resolveDelivery(rawToken);
   if (!resolved.ok) return { state: "unavailable", reason: resolved.reason };
   const { project, token } = resolved;
+  if (!isProjectUnlocked(project)) return { state: "unavailable", reason: "unavailable" };
 
   const [{ data: files }, { data: previews }, { data: settings }, { data: certificate }] = await Promise.all([
     supabaseAdmin
@@ -85,7 +69,14 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
     previewUrls = previews.flatMap((p, i) => {
       const url = signed?.[i]?.signedUrl;
       if (!url) return [];
-      return [{ id: p.id, kind: p.kind === "video" ? ("video" as const) : ("screenshot" as const), url: toBrowserUrl(url), caption: p.caption }];
+      return [
+        {
+          id: p.id,
+          kind: p.kind === "video" ? ("video" as const) : ("screenshot" as const),
+          url: toBrowserUrl(url),
+          caption: p.caption,
+        },
+      ];
     });
   }
 
@@ -96,16 +87,10 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
       .update({ access_count: token.access_count + 1, last_accessed_at: new Date().toISOString() })
       .eq("id", token.id);
     if (Date.now() - last > ACCESS_LOG_GAP_MS) {
-      await logActivity({
-        project_id: project.id,
-        type: "link_accessed",
-        actor: "client",
-        message: "Delivery link opened",
-      });
+      await logActivity({ project_id: project.id, type: "link_accessed", actor: "client", message: "Delivery link opened" });
     }
   }
 
-  const unlocked = isProjectUnlocked(project);
   return {
     state: "ok",
     brand: {
@@ -118,28 +103,13 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
       reference: project.reference,
       clientName: project.client_name,
       clientOrganization: project.client_organization,
-      hasClientEmail: Boolean(project.client_email),
       description: project.description,
       deliveryDate: project.delivery_date,
       status: project.status === "delivered" ? "delivered" : "ready",
       previewUrl: project.preview_url,
       videoUrl: project.video_url,
-      // Instructions can contain credentials or setup steps, so they stay hidden until unlock.
-      deliveryInstructions: unlocked ? project.delivery_instructions : null,
+      deliveryInstructions: project.delivery_instructions,
     },
-    payment: {
-      currency: project.currency,
-      total: Number(project.total_price),
-      paid: Number(project.amount_paid_offline) + Number(project.amount_paid_online),
-      outstanding: Number(project.outstanding_balance ?? 0),
-      status: project.payment_status,
-      required: project.payment_required,
-      allowPartial: project.allow_partial_payments,
-      minPartial: project.min_partial_amount === null ? null : Number(project.min_partial_amount),
-      onlineEnabled: flutterwaveStatus().secretKey,
-    },
-    unlocked,
-    unlockedAt: project.unlocked_at,
     files: (files ?? []).map((f) => ({
       id: f.id,
       name: f.name,
@@ -159,100 +129,13 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
   };
 }
 
-export type StartPaymentResult = { ok: true; link: string; txRef: string } | { ok: false; error: string };
-
-export async function startPayment(input: {
-  token: string;
-  amount?: number | undefined;
-  email?: string | undefined;
-  origin: string;
-}): Promise<StartPaymentResult> {
-  const resolved = await resolveDelivery(input.token);
-  if (!resolved.ok) return { ok: false, error: "This delivery link is no longer active." };
-  const { project, token } = resolved;
-  if (!flutterwaveStatus().secretKey) {
-    return { ok: false, error: "Online payment is not available yet. Please contact your project manager." };
-  }
-  const amount = resolvePaymentAmount({
-    outstanding: Number(project.outstanding_balance ?? 0),
-    allowPartial: project.allow_partial_payments,
-    minPartial: project.min_partial_amount === null ? null : Number(project.min_partial_amount),
-    requested: input.amount,
-  });
-  if (!amount.ok) return { ok: false, error: amount.error };
-  const email = project.client_email || input.email;
-  if (!email) return { ok: false, error: "Enter your email address to continue." };
-
-  const txRef = `${project.reference}-${randomBytes(8).toString("hex")}`;
-  const { error } = await supabaseAdmin.from("payments").insert({
-    project_id: project.id,
-    delivery_token_id: token.id,
-    tx_ref: txRef,
-    amount: amount.amount,
-    currency: project.currency,
-    payer_email: email,
-  });
-  if (error) {
-    console.error("payment insert failed", error.message);
-    return { ok: false, error: "Could not start the payment. Please try again." };
-  }
-  await logActivity({
-    project_id: project.id,
-    type: "payment_initiated",
-    actor: "client",
-    message: `Payment of ${project.currency} ${amount.amount.toFixed(2)} started`,
-    metadata: { tx_ref: txRef, amount: amount.amount },
-  });
-  try {
-    const link = await createCheckout({
-      txRef,
-      amount: amount.amount,
-      currency: project.currency,
-      redirectUrl: `${input.origin}/delivery/return`,
-      customer: { email, name: project.client_name || project.client_organization || "Client" },
-      title: "Rexolve Drop",
-      description: `${project.name} (${project.reference})`,
-    });
-    return { ok: true, link, txRef };
-  } catch (e) {
-    await supabaseAdmin
-      .from("payments")
-      .update({ status: "failed", failure_reason: "Checkout could not be started", updated_at: new Date().toISOString() })
-      .eq("tx_ref", txRef);
-    await logActivity({
-      project_id: project.id,
-      type: "payment_failed",
-      actor: "system",
-      message: "Payment could not be started with the provider",
-      metadata: { tx_ref: txRef },
-    });
-    return { ok: false, error: e instanceof Error ? e.message : "Could not start the payment." };
-  }
-}
-
-export async function checkPayment(input: { token: string; txRef: string; cancelled: boolean }) {
-  const resolved = await resolveDelivery(input.token);
-  if (!resolved.ok) return { status: "unknown" as const };
-  const { data: payment } = await supabaseAdmin
-    .from("payments")
-    .select("project_id")
-    .eq("tx_ref", input.txRef)
-    .maybeSingle();
-  // A reference from another project tells the caller nothing.
-  if (!payment || payment.project_id !== resolved.project.id) return { status: "unknown" as const };
-  const result = await settlePayment(input.txRef, { cancelledHint: input.cancelled });
-  return { status: result.status };
-}
-
 export type DownloadResult = { ok: true; url: string; name: string } | { ok: false; error: string };
 
 export async function createDownload(input: { token: string; fileId: string }): Promise<DownloadResult> {
   const resolved = await resolveDelivery(input.token);
   if (!resolved.ok) return { ok: false, error: "This delivery link is no longer active." };
   const { project, token } = resolved;
-  if (!isProjectUnlocked(project)) {
-    return { ok: false, error: "These files unlock once the outstanding balance is paid." };
-  }
+  if (!isProjectUnlocked(project)) return { ok: false, error: "This delivery isn't available yet." };
   const { data: file } = await supabaseAdmin
     .from("project_files")
     .select("id, name, storage_path")
@@ -260,9 +143,10 @@ export async function createDownload(input: { token: string; fileId: string }): 
     .eq("project_id", project.id)
     .maybeSingle();
   if (!file) return { ok: false, error: "File not found." };
+  const downloadName = file.name.split("/").pop() ?? file.name;
   const { data: signed, error } = await supabaseAdmin.storage
     .from(STORAGE_BUCKET)
-    .createSignedUrl(file.storage_path, 120, { download: file.name });
+    .createSignedUrl(file.storage_path, 300, { download: downloadName });
   if (error || !signed) {
     console.error("signed url failed", error?.message);
     return { ok: false, error: "Could not prepare the download. Please try again." };
@@ -274,12 +158,7 @@ export async function createDownload(input: { token: string; fileId: string }): 
     file_name: file.name,
     project_reference: project.reference,
   });
-  await logActivity({
-    project_id: project.id,
-    type: "file_downloaded",
-    actor: "client",
-    message: `Downloaded ${file.name}`,
-  });
+  await logActivity({ project_id: project.id, type: "file_downloaded", actor: "client", message: `Downloaded ${file.name}` });
   if (!project.delivered_at) {
     await supabaseAdmin
       .from("projects")
@@ -294,7 +173,7 @@ export async function issueClientCertificate(rawToken: string) {
   const resolved = await resolveDelivery(rawToken);
   if (!resolved.ok) return { ok: false as const, error: "This delivery link is no longer active." };
   if (!isProjectUnlocked(resolved.project)) {
-    return { ok: false as const, error: "The certificate is available after delivery is unlocked." };
+    return { ok: false as const, error: "The certificate is available once the delivery is ready." };
   }
   const cert = await ensureCertificate(resolved.project, "client");
   return {

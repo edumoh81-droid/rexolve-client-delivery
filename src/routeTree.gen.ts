@@ -14,19 +14,16 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as DeliveryTokenRouteImport } from './routes/delivery.$token'
-import { Route as DeliveryReturnRouteImport } from './routes/delivery.return'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminCertificatesRouteImport } from './routes/_authenticated/admin.certificates'
 import { Route as AuthenticatedAdminChangePasswordRouteImport } from './routes/_authenticated/admin.change-password'
 import { Route as AuthenticatedAdminDeliveriesRouteImport } from './routes/_authenticated/admin.deliveries'
 import { Route as AuthenticatedAdminDownloadsRouteImport } from './routes/_authenticated/admin.downloads'
-import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin.payments'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as ApiPublicBootstrapAdminRouteImport } from './routes/api/public/bootstrap-admin'
 import { Route as AuthenticatedAdminProjectsIndexRouteImport } from './routes/_authenticated/admin.projects.index'
 import { Route as AuthenticatedAdminProjectsProjectIdRouteImport } from './routes/_authenticated/admin.projects.$projectId'
 import { Route as AuthenticatedAdminProjectsNewRouteImport } from './routes/_authenticated/admin.projects.new'
-import { Route as ApiPublicFlutterwaveWebhookRouteImport } from './routes/api/public/flutterwave.webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -50,11 +47,6 @@ const VerifyRoute = VerifyRouteImport.update({
 const DeliveryTokenRoute = DeliveryTokenRouteImport.update({
   id: '/delivery/$token',
   path: '/delivery/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeliveryReturnRoute = DeliveryReturnRouteImport.update({
-  id: '/delivery/return',
-  path: '/delivery/return',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -86,12 +78,6 @@ const AuthenticatedAdminDownloadsRoute =
     path: '/admin/downloads',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAdminPaymentsRoute =
-  AuthenticatedAdminPaymentsRouteImport.update({
-    id: '/admin/payments',
-    path: '/admin/payments',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedAdminSettingsRoute =
   AuthenticatedAdminSettingsRouteImport.update({
     id: '/admin/settings',
@@ -121,30 +107,21 @@ const AuthenticatedAdminProjectsNewRoute =
     path: '/admin/projects/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiPublicFlutterwaveWebhookRoute =
-  ApiPublicFlutterwaveWebhookRouteImport.update({
-    id: '/api/public/flutterwave/webhook',
-    path: '/api/public/flutterwave/webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/verify': typeof VerifyRoute
   '/delivery/$token': typeof DeliveryTokenRoute
-  '/delivery/return': typeof DeliveryReturnRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/admin/change-password': typeof AuthenticatedAdminChangePasswordRoute
   '/admin/deliveries': typeof AuthenticatedAdminDeliveriesRoute
   '/admin/downloads': typeof AuthenticatedAdminDownloadsRoute
-  '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/public/bootstrap-admin': typeof ApiPublicBootstrapAdminRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/projects/$projectId': typeof AuthenticatedAdminProjectsProjectIdRoute
   '/admin/projects/new': typeof AuthenticatedAdminProjectsNewRoute
-  '/api/public/flutterwave/webhook': typeof ApiPublicFlutterwaveWebhookRoute
   '/admin/projects/': typeof AuthenticatedAdminProjectsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -152,18 +129,15 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/verify': typeof VerifyRoute
   '/delivery/$token': typeof DeliveryTokenRoute
-  '/delivery/return': typeof DeliveryReturnRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/admin/change-password': typeof AuthenticatedAdminChangePasswordRoute
   '/admin/deliveries': typeof AuthenticatedAdminDeliveriesRoute
   '/admin/downloads': typeof AuthenticatedAdminDownloadsRoute
-  '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/public/bootstrap-admin': typeof ApiPublicBootstrapAdminRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/projects/$projectId': typeof AuthenticatedAdminProjectsProjectIdRoute
   '/admin/projects/new': typeof AuthenticatedAdminProjectsNewRoute
-  '/api/public/flutterwave/webhook': typeof ApiPublicFlutterwaveWebhookRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsIndexRoute
 }
 export interface FileRoutesById {
@@ -173,18 +147,15 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/verify': typeof VerifyRoute
   '/delivery/$token': typeof DeliveryTokenRoute
-  '/delivery/return': typeof DeliveryReturnRoute
   '/_authenticated/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/_authenticated/admin/change-password': typeof AuthenticatedAdminChangePasswordRoute
   '/_authenticated/admin/deliveries': typeof AuthenticatedAdminDeliveriesRoute
   '/_authenticated/admin/downloads': typeof AuthenticatedAdminDownloadsRoute
-  '/_authenticated/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/public/bootstrap-admin': typeof ApiPublicBootstrapAdminRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/projects/$projectId': typeof AuthenticatedAdminProjectsProjectIdRoute
   '/_authenticated/admin/projects/new': typeof AuthenticatedAdminProjectsNewRoute
-  '/api/public/flutterwave/webhook': typeof ApiPublicFlutterwaveWebhookRoute
   '/_authenticated/admin/projects/': typeof AuthenticatedAdminProjectsIndexRoute
 }
 export interface FileRouteTypes {
@@ -194,18 +165,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/verify'
     | '/delivery/$token'
-    | '/delivery/return'
     | '/admin/certificates'
     | '/admin/change-password'
     | '/admin/deliveries'
     | '/admin/downloads'
-    | '/admin/payments'
     | '/admin/settings'
     | '/api/public/bootstrap-admin'
     | '/admin/'
     | '/admin/projects/$projectId'
     | '/admin/projects/new'
-    | '/api/public/flutterwave/webhook'
     | '/admin/projects/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -213,18 +181,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/verify'
     | '/delivery/$token'
-    | '/delivery/return'
     | '/admin/certificates'
     | '/admin/change-password'
     | '/admin/deliveries'
     | '/admin/downloads'
-    | '/admin/payments'
     | '/admin/settings'
     | '/api/public/bootstrap-admin'
     | '/admin'
     | '/admin/projects/$projectId'
     | '/admin/projects/new'
-    | '/api/public/flutterwave/webhook'
     | '/admin/projects'
   id:
     | '__root__'
@@ -233,18 +198,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/verify'
     | '/delivery/$token'
-    | '/delivery/return'
     | '/_authenticated/admin/certificates'
     | '/_authenticated/admin/change-password'
     | '/_authenticated/admin/deliveries'
     | '/_authenticated/admin/downloads'
-    | '/_authenticated/admin/payments'
     | '/_authenticated/admin/settings'
     | '/api/public/bootstrap-admin'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/projects/$projectId'
     | '/_authenticated/admin/projects/new'
-    | '/api/public/flutterwave/webhook'
     | '/_authenticated/admin/projects/'
   fileRoutesById: FileRoutesById
 }
@@ -254,9 +216,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   VerifyRoute: typeof VerifyRoute
   DeliveryTokenRoute: typeof DeliveryTokenRoute
-  DeliveryReturnRoute: typeof DeliveryReturnRoute
   ApiPublicBootstrapAdminRoute: typeof ApiPublicBootstrapAdminRoute
-  ApiPublicFlutterwaveWebhookRoute: typeof ApiPublicFlutterwaveWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -296,13 +256,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeliveryTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/delivery/return': {
-      id: '/delivery/return'
-      path: '/delivery/return'
-      fullPath: '/delivery/return'
-      preLoaderRoute: typeof DeliveryReturnRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
       path: '/admin'
@@ -336,13 +289,6 @@ declare module '@tanstack/react-router' {
       path: '/admin/downloads'
       fullPath: '/admin/downloads'
       preLoaderRoute: typeof AuthenticatedAdminDownloadsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/admin/payments': {
-      id: '/_authenticated/admin/payments'
-      path: '/admin/payments'
-      fullPath: '/admin/payments'
-      preLoaderRoute: typeof AuthenticatedAdminPaymentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/settings': {
@@ -380,13 +326,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminProjectsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/flutterwave/webhook': {
-      id: '/api/public/flutterwave/webhook'
-      path: '/api/public/flutterwave/webhook'
-      fullPath: '/api/public/flutterwave/webhook'
-      preLoaderRoute: typeof ApiPublicFlutterwaveWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -395,7 +334,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminChangePasswordRoute: typeof AuthenticatedAdminChangePasswordRoute
   AuthenticatedAdminDeliveriesRoute: typeof AuthenticatedAdminDeliveriesRoute
   AuthenticatedAdminDownloadsRoute: typeof AuthenticatedAdminDownloadsRoute
-  AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminProjectsProjectIdRoute: typeof AuthenticatedAdminProjectsProjectIdRoute
@@ -408,7 +346,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminChangePasswordRoute: AuthenticatedAdminChangePasswordRoute,
   AuthenticatedAdminDeliveriesRoute: AuthenticatedAdminDeliveriesRoute,
   AuthenticatedAdminDownloadsRoute: AuthenticatedAdminDownloadsRoute,
-  AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminProjectsProjectIdRoute:
@@ -426,9 +363,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   VerifyRoute: VerifyRoute,
   DeliveryTokenRoute: DeliveryTokenRoute,
-  DeliveryReturnRoute: DeliveryReturnRoute,
   ApiPublicBootstrapAdminRoute: ApiPublicBootstrapAdminRoute,
-  ApiPublicFlutterwaveWebhookRoute: ApiPublicFlutterwaveWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

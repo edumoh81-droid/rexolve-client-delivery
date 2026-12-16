@@ -1,0 +1,10 @@
+alter table public.projects alter column payment_required set default false;
+update public.projects set payment_required = false where payment_required;
+comment on column public.projects.payment_required is 'DEPRECATED: payments were removed; clients download as soon as a project is ready';
+comment on column public.projects.total_price is 'DEPRECATED: payments were removed';
+comment on column public.projects.amount_paid_offline is 'DEPRECATED: payments were removed';
+comment on column public.projects.amount_paid_online is 'DEPRECATED: payments were removed';
+comment on column public.projects.allow_partial_payments is 'DEPRECATED: payments were removed';
+comment on column public.projects.min_partial_amount is 'DEPRECATED: payments were removed';
+comment on column public.projects.payment_status is 'DEPRECATED: payments were removed';
+comment on table public.payments is 'DEPRECATED: payments were removed; kept for history only';
