@@ -68,25 +68,6 @@ export const recentActivityQuery = queryOptions({
     ),
 });
 
-export const paymentsQuery = queryOptions({
-  queryKey: ["payments"],
-  queryFn: async () =>
-    unwrap(
-      await supabase
-        .from("payments")
-        .select("*, projects(name, reference)")
-        .order("created_at", { ascending: false })
-        .limit(500),
-    ),
-});
-
-export const projectPaymentsQuery = (projectId: string) =>
-  queryOptions({
-    queryKey: ["projects", projectId, "payments"],
-    queryFn: async () =>
-      unwrap(await supabase.from("payments").select("*").eq("project_id", projectId).order("created_at", { ascending: false })),
-  });
-
 export const tokensQuery = queryOptions({
   queryKey: ["deliveries"],
   queryFn: async () =>

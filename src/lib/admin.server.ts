@@ -1,8 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ensureCertificate } from "@/lib/certificates.server";
 import { decryptToken, encryptToken, generateToken, hashToken, logActivity } from "@/lib/delivery.server";
-import { flutterwaveStatus } from "@/lib/flutterwave.server";
-import { settlePayment } from "@/lib/payments.server";
+import { isProjectUnlocked } from "@/lib/delivery-rules";
 
 export async function readDeliveryLink(projectId: string) {
   const { data } = await supabaseAdmin
@@ -59,22 +58,10 @@ export async function createLink(projectId: string, expiryDays: number | null) {
   return readDeliveryLink(projectId);
 }
 
-export function integrationStatus() {
-  const flw = flutterwaveStatus();
-  return { flutterwaveKey: flw.secretKey, flutterwaveWebhook: flw.webhookHash, email: false };
-}
-
-export async function recheck(paymentId: string) {
-  const { data } = await supabaseAdmin.from("payments").select("tx_ref").eq("id", paymentId).maybeSingle();
-  if (!data) throw new Error("Payment not found");
-  const result = await settlePayment(data.tx_ref);
-  return { status: result.status };
-}
-
 export async function issueForProject(projectId: string) {
   const { data: project } = await supabaseAdmin.from("projects").select("*").eq("id", projectId).maybeSingle();
   if (!project) throw new Error("Project not found");
-  if (!project.unlocked_at) throw new Error("A certificate can be issued once the project is unlocked.");
+  if (!isProjectUnlocked(project)) throw new Error("A certificate can be issued once the project is marked ready.");
   const cert = await ensureCertificate(project, "admin");
   return { id: cert.id };
 }

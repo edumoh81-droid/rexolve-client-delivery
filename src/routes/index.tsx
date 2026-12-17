@@ -42,7 +42,7 @@ function Index() {
         </h1>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-muted">
           Rexolve Drop is where finished software changes hands. Each delivery lives behind its own private
-          link, and the files open the moment the final payment is confirmed.
+          link, ready to download the moment it's handed over.
         </p>
 
         <div className="mt-12 grid max-w-3xl gap-4 sm:grid-cols-2">

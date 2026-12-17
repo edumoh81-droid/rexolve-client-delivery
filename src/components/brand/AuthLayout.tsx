@@ -13,7 +13,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
             Your project. Delivered securely.
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-muted">
-            The private console for preparing deliveries, tracking payments and handing over finished work.
+            The private console for preparing deliveries and handing over finished work.
           </p>
         </div>
         <p className="hidden text-xs text-ink-muted lg:block">Authorised administrators only.</p>

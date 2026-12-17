@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, CircleAlert, Copy, Loader2, UserPlus } from "lucide-react";
+import { Loader2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -10,12 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { addAdmin, getIntegrationStatus, listAdmins } from "@/lib/admin.functions";
+import { addAdmin, listAdmins } from "@/lib/admin.functions";
 import { settingsQuery } from "@/lib/admin-data";
-import { FLUTTERWAVE_WEBHOOK_URL } from "@/lib/app-config";
 import { formatDate } from "@/lib/format";
 import { newPassword } from "@/lib/password";
 import type { AdminSettings } from "@/lib/types";
@@ -29,7 +27,7 @@ function SettingsPage() {
   const settings = useQuery(settingsQuery);
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Settings" description="Brand, payments, delivery defaults and who can sign in." />
+      <PageHeader title="Settings" description="Your account, brand, delivery defaults and who can sign in." />
       {settings.isPending ? (
         <Panel>
           <RowsSkeleton />
@@ -38,8 +36,8 @@ function SettingsPage() {
         <LoadError message="We couldn't load settings. Refresh to try again." />
       ) : (
         <div className="space-y-5">
+          <MyAccount />
           <SettingsForm key={settings.data.updated_at} settings={settings.data} />
-          <Integrations />
           <Administrators />
         </div>
       )}
@@ -75,13 +73,7 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
     certificate_note: settings.certificate_note ?? "",
     certificate_ownership_terms: settings.certificate_ownership_terms ?? "",
   });
-  const [currency, setCurrency] = useState(settings.currency);
   const [expiry, setExpiry] = useState(settings.default_link_expiry_days ? String(settings.default_link_expiry_days) : "never");
-  const [toggles, setToggles] = useState({
-    notify_admin_on_payment: settings.notify_admin_on_payment,
-    notify_admin_on_download: settings.notify_admin_on_download,
-    notify_client_on_payment: settings.notify_client_on_payment,
-  });
   const [error, setError] = useState<string | null>(null);
 
   const set = (key: keyof typeof text) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -102,9 +94,7 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
           certificate_issuer: v.certificate_issuer,
           certificate_note: v.certificate_note || null,
           certificate_ownership_terms: v.certificate_ownership_terms || null,
-          currency,
           default_link_expiry_days: expiry === "never" ? null : Number(expiry),
-          ...toggles,
           updated_at: new Date().toISOString(),
         })
         .eq("id", true);
@@ -147,22 +137,7 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
 
       <Panel>
         <PanelHeader title="Delivery defaults" />
-        <div className="grid gap-4 p-5 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="currency">Payment currency</Label>
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger id="currency">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="NGN">Nigerian Naira (NGN)</SelectItem>
-                <SelectItem value="USD">US Dollar (USD)</SelectItem>
-                <SelectItem value="GBP">British Pound (GBP)</SelectItem>
-                <SelectItem value="EUR">Euro (EUR)</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">Applies to new projects.</p>
-          </div>
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="default_expiry">Default link expiry</Label>
             <Select value={expiry} onValueChange={setExpiry}>
@@ -184,30 +159,6 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
               {(text.reference_prefix || "RXD").toUpperCase()}-{new Date().getFullYear()}-1001
             </p>
           </div>
-        </div>
-      </Panel>
-
-      <Panel>
-        <PanelHeader
-          title="Notifications"
-          description="In-app notifications (the bell at the top) are always on. Email delivery isn't set up yet, so these choices take effect once it is."
-        />
-        <div className="divide-y">
-          {(
-            [
-              ["notify_admin_on_payment", "Email me about payments", "Started, confirmed and failed payments, and unlocks."],
-              ["notify_admin_on_download", "Email me about client activity", "When a delivery link is opened or a file is downloaded."],
-              ["notify_client_on_payment", "Email clients a confirmation", "Payment confirmation and notice that their project is unlocked."],
-            ] as const
-          ).map(([key, label, hint]) => (
-            <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 py-3.5">
-              <div className="min-w-0">
-                <Label htmlFor={key}>{label}</Label>
-                <p className="text-xs text-muted-foreground">{hint}</p>
-              </div>
-              <Switch id={key} checked={toggles[key]} onCheckedChange={(v) => setToggles((t) => ({ ...t, [key]: v }))} />
-            </div>
-          ))}
         </div>
       </Panel>
 
@@ -252,76 +203,66 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
   );
 }
 
-function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
-  return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 px-5 py-3.5">
-      {ok ? <CheckCircle2 className="mt-0.5 size-4 text-success" /> : <CircleAlert className="mt-0.5 size-4 text-warning" />}
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-foreground">
-          {label}: {ok ? "Connected" : "Not set up"}
-        </p>
-        <p className="text-xs text-muted-foreground">{detail}</p>
-      </div>
-    </div>
-  );
-}
+function MyAccount() {
+  const { admin } = Route.useRouteContext();
+  const queryClient = useQueryClient();
+  const profile = useQuery({
+    queryKey: ["my-profile", admin.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles").select("full_name").eq("id", admin.id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
+  const [name, setName] = useState<string | null>(null);
+  const value = name ?? profile.data?.full_name ?? "";
 
-function Integrations() {
-  const fetchStatus = useServerFn(getIntegrationStatus);
-  const status = useQuery({ queryKey: ["integration-status"], queryFn: () => fetchStatus() });
+  const save = useMutation({
+    mutationFn: async () => {
+      const next = value.trim();
+      if (!next) throw new Error("Enter your name");
+      if (next.length > 100) throw new Error("Use at most 100 characters");
+      const { error } = await supabase.from("profiles").update({ full_name: next }).eq("id", admin.id);
+      if (error) throw new Error("We couldn't save your name.");
+    },
+    onSuccess: async () => {
+      setName(null);
+      await queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+      await queryClient.invalidateQueries({ queryKey: ["admins"] });
+      toast.success("Account updated");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   return (
     <Panel>
-      <PanelHeader title="Integrations" description="Secret keys are stored securely and are never shown here." />
-      {status.isPending ? (
-        <RowsSkeleton rows={3} />
-      ) : status.isError ? (
-        <LoadError message="We couldn't check the integration status." />
-      ) : (
-        <div className="divide-y">
-          <StatusRow
-            ok={status.data.flutterwaveKey}
-            label="Flutterwave payments"
-            detail={
-              status.data.flutterwaveKey
-                ? "Clients can pay from their delivery page."
-                : "Clients see a notice that online payment isn't available yet. Add your Flutterwave secret key to switch it on."
-            }
-          />
-          <StatusRow
-            ok={status.data.flutterwaveWebhook}
-            label="Flutterwave webhook"
-            detail={
-              status.data.flutterwaveWebhook
-                ? "Flutterwave notifies Rexolve Drop of payments, signed with your secret hash."
-                : "Add the secret hash and paste the address below into Flutterwave → Settings → Webhooks."
-            }
-          />
-          <div className="px-5 py-3.5">
-            <Label htmlFor="webhook-url">Webhook address (works once the app is published)</Label>
-            <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <Input id="webhook-url" readOnly value={FLUTTERWAVE_WEBHOOK_URL} className="font-mono text-xs" />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  void navigator.clipboard.writeText(FLUTTERWAVE_WEBHOOK_URL).then(
-                    () => toast.success("Address copied"),
-                    () => toast.error("Copy isn't available here."),
-                  )
-                }
-              >
-                <Copy />
-                Copy
-              </Button>
-            </div>
-          </div>
-          <StatusRow
-            ok={status.data.email}
-            label="Email notifications"
-            detail="No email sending is set up yet, so no emails are sent to you or to clients."
-          />
+      <PanelHeader title="My account" description="The account you're signed in with." />
+      <form
+        className="grid gap-4 p-5 sm:grid-cols-2"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="my-name">Name</Label>
+          <Input id="my-name" value={value} disabled={profile.isPending} onChange={(e) => setName(e.target.value)} />
         </div>
-      )}
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">Sign-in email</p>
+          <p className="flex h-9 items-center truncate text-sm text-muted-foreground">{admin.email}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <Button type="submit" disabled={save.isPending || profile.isPending}>
+            {save.isPending ? <Loader2 className="animate-spin" /> : null}
+            Save account
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/admin/change-password">Change password</Link>
+          </Button>
+        </div>
+      </form>
     </Panel>
   );
 }
@@ -357,11 +298,6 @@ function Administrators() {
       <PanelHeader
         title="Administrators"
         description="There is no public sign-up. Only an existing administrator can add another."
-        action={
-          <Button asChild variant="outline" size="sm">
-            <Link to="/admin/change-password">Change my password</Link>
-          </Button>
-        }
       />
       {admins.isPending ? (
         <RowsSkeleton rows={2} />

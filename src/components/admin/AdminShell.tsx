@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   Award,
   Bell,
-  CreditCard,
   Download,
   FolderKanban,
   LayoutDashboard,
@@ -26,7 +25,6 @@ const NAV = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard },
   { to: "/admin/projects", label: "Projects", icon: FolderKanban },
   { to: "/admin/projects/new", label: "Create Project", icon: PlusCircle },
-  { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/deliveries", label: "Deliveries", icon: Link2 },
   { to: "/admin/downloads", label: "Download Activity", icon: Download },
   { to: "/admin/certificates", label: "Certificates", icon: Award },
@@ -68,14 +66,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-const NOTIFY_TYPES = [
-  "payment_initiated",
-  "payment_confirmed",
-  "payment_failed",
-  "project_unlocked",
-  "link_accessed",
-  "file_downloaded",
-];
+const NOTIFY_TYPES = ["link_accessed", "file_downloaded", "certificate_issued"];
 const SEEN_KEY = "rxd:notifications-seen";
 
 function Notifications() {
@@ -115,7 +106,7 @@ function Notifications() {
         <p className="border-b px-4 py-3 text-sm font-semibold">Notifications</p>
         {!data || data.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-            Payments, unlocks and downloads will appear here.
+            Link opens and downloads will appear here.
           </p>
         ) : (
           <ul className="max-h-96 divide-y overflow-y-auto">

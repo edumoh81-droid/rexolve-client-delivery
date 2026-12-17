@@ -102,7 +102,7 @@ export function FileManager({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-5">
       <Panel>
-        <PanelHeader title="Upload deliverables" description="Stored privately. Clients can only download after the project is unlocked." />
+        <PanelHeader title="Upload deliverables" description="Stored privately. Clients download them from their private link." />
         <div className="space-y-4 p-5">
           <div className="space-y-1.5 sm:max-w-xs">
             <Label htmlFor="file-category">Add to group</Label>

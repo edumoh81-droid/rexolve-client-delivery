@@ -24,7 +24,7 @@ function DownloadsPage() {
           <EmptyState
             icon={Download}
             title="No downloads yet"
-            description="Once a client unlocks a project and downloads a file, it's recorded here."
+            description="Once a client downloads a file from their delivery page, it's recorded here."
           />
         ) : (
           <ul className="divide-y">

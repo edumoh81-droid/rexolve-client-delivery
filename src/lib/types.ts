@@ -5,7 +5,6 @@ export type Project = Tables["projects"]["Row"];
 export type ProjectInsert = Tables["projects"]["Insert"];
 export type ProjectFile = Tables["project_files"]["Row"];
 export type ProjectPreview = Tables["project_previews"]["Row"];
-export type Payment = Tables["payments"]["Row"];
 export type DeliveryToken = Tables["delivery_tokens"]["Row"];
 export type DownloadLog = Tables["download_logs"]["Row"];
 export type Activity = Tables["project_activity"]["Row"];
@@ -13,8 +12,6 @@ export type Certificate = Tables["delivery_certificates"]["Row"];
 export type AdminSettings = Tables["admin_settings"]["Row"];
 export type FileCategory = Database["public"]["Enums"]["file_category"];
 export type ProjectStatus = Database["public"]["Enums"]["project_status"];
-export type PaymentStatus = Database["public"]["Enums"]["payment_status"];
-export type PaymentTxStatus = Database["public"]["Enums"]["payment_tx_status"];
 
 export const STORAGE_BUCKET = "project-files";
 

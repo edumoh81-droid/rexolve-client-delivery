@@ -5,11 +5,9 @@ import { assertAdmin } from "./admin-guard.server";
 import {
   createAdminUser,
   createLink,
-  integrationStatus,
   issueForProject,
   listAdminUsers,
   readDeliveryLink,
-  recheck,
   revokeLink,
 } from "./admin.server";
 
@@ -39,21 +37,6 @@ export const revokeDeliveryLink = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return revokeLink(data.projectId);
-  });
-
-export const getIntegrationStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    return integrationStatus();
-  });
-
-export const recheckPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ paymentId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    return recheck(data.paymentId);
   });
 
 export const issueProjectCertificate = createServerFn({ method: "POST" })

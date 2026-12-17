@@ -125,7 +125,7 @@ function NewProjectPage() {
         extra={
           <>
             <Panel>
-              <PanelHeader title="Project files" description="Stored privately and uploaded when you save. Clients can only download after the project is unlocked." />
+              <PanelHeader title="Project files" description="Stored privately and uploaded when you save. Clients download them from their private link." />
               <div className="space-y-4 p-5">
                 <DropZone
                   name="deliverables"
@@ -186,7 +186,7 @@ function NewProjectPage() {
             </Panel>
 
             <Panel>
-              <PanelHeader title="Screenshots and demo videos" description="Clients see these before paying." />
+              <PanelHeader title="Screenshots and demo videos" description="Shown at the top of the client's delivery page." />
               <div className="space-y-4 p-5">
                 <DropZone
                   name="previews"

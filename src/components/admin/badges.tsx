@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { PaymentStatus, PaymentTxStatus, ProjectStatus } from "@/lib/types";
+import type { ProjectStatus } from "@/lib/types";
 
 const tone = {
   neutral: "bg-muted text-muted-foreground",
@@ -29,27 +29,6 @@ export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
     ready: ["Ready for client", "info"],
     delivered: ["Delivered", "success"],
     archived: ["Archived", "neutral"],
-  } as const;
-  const [label, variant] = map[status];
-  return <Pill variant={variant}>{label}</Pill>;
-}
-
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  const map = {
-    unpaid: ["Unpaid", "warning"],
-    partial: ["Part paid", "warning"],
-    paid: ["Fully paid", "success"],
-  } as const;
-  const [label, variant] = map[status];
-  return <Pill variant={variant}>{label}</Pill>;
-}
-
-export function TxStatusBadge({ status }: { status: PaymentTxStatus }) {
-  const map = {
-    initiated: ["Started", "info"],
-    successful: ["Confirmed", "success"],
-    failed: ["Failed", "danger"],
-    cancelled: ["Cancelled", "neutral"],
   } as const;
   const [label, variant] = map[status];
   return <Pill variant={variant}>{label}</Pill>;

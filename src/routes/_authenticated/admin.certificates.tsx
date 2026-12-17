@@ -35,7 +35,7 @@ function CertificatesPage() {
   });
 
   const issuedFor = new Set((certificates.data ?? []).map((c) => c.project_id));
-  const eligible = (projects.data ?? []).filter((p) => p.unlocked_at && !issuedFor.has(p.id));
+  const eligible = (projects.data ?? []).filter((p) => (p.status === "ready" || p.status === "delivered") && !issuedFor.has(p.id));
 
   async function download(c: Certificate) {
     setDownloading(c.id);
@@ -58,7 +58,7 @@ function CertificatesPage() {
 
       {eligible.length > 0 ? (
         <Panel className="mb-5">
-          <PanelHeader title="Ready for a certificate" description="Unlocked projects that don't have a certificate yet." />
+          <PanelHeader title="Ready for a certificate" description="Ready and delivered projects that don't have a certificate yet." />
           <ul className="divide-y">
             {eligible.map((p) => (
               <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3">
@@ -86,7 +86,7 @@ function CertificatesPage() {
           <EmptyState
             icon={Award}
             title="No certificates issued"
-            description="A certificate can be issued once a project is unlocked, by you or by the client from their delivery page."
+            description="A certificate can be issued once a project is ready, by you or by the client from their delivery page."
           />
         ) : (
           <ul className="divide-y">

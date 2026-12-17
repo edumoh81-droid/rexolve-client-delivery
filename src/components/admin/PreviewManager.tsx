@@ -72,10 +72,7 @@ export function PreviewManager({ projectId }: { projectId: string }) {
     <Panel>
       <PanelHeader
         title="Screenshots and demo videos"
-        description="Clients see these before paying, so show the finished work without giving it away."
-      />
-          </>
-        }
+        description="Shown at the top of the client's delivery page."
       />
       <div className="border-b p-5">
         <DropZone

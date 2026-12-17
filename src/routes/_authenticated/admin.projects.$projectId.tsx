@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FolderX, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { PaymentStatusBadge, ProjectStatusBadge } from "@/components/admin/badges";
+import { ProjectStatusBadge } from "@/components/admin/badges";
 import { DeliveryLinkPanel } from "@/components/admin/DeliveryLinkPanel";
 import { FileManager } from "@/components/admin/FileManager";
 import { HistoryPanel } from "@/components/admin/HistoryPanel";
@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { logAdminActivity, projectQuery } from "@/lib/admin-data";
-import { formatMoney } from "@/lib/format";
 import { STORAGE_BUCKET, type Project, type ProjectStatus } from "@/lib/types";
 
 const TABS = ["details", "files", "previews", "link", "history"] as const;
@@ -73,10 +72,6 @@ function ProjectPage() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-muted-foreground">{p.reference}</span>
             <ProjectStatusBadge status={p.status} />
-            <PaymentStatusBadge status={p.payment_status} />
-            <span className="text-xs text-muted-foreground">
-              {formatMoney(Number(p.outstanding_balance ?? 0), p.currency)} outstanding
-            </span>
           </div>
         </div>
         <StatusActions project={p} />
@@ -123,9 +118,6 @@ function StatusActions({ project }: { project: Project }) {
     mutationFn: async (status: ProjectStatus) => {
       if (status === "ready") {
         if (!project.client_name) throw new Error("Add the client's name in Details first.");
-        if (project.payment_required && Number(project.total_price) <= 0) {
-          throw new Error("Set a total price in Details, or turn off 'Payment required to unlock'.");
-        }
       }
       const { error } = await supabase.from("projects").update({ status }).eq("id", project.id);
       if (error) throw new Error("We couldn't update the project.");
@@ -145,11 +137,7 @@ function StatusActions({ project }: { project: Project }) {
       const { data: previewPaths } = await supabase.storage.from(STORAGE_BUCKET).list(`${project.id}/previews`, { limit: 1000 });
       const { error } = await supabase.from("projects").delete().eq("id", project.id);
       if (error) {
-        throw new Error(
-          error.code === "23503"
-            ? "This project has payment records, so it can't be deleted. Archive it instead."
-            : "We couldn't delete the project.",
-        );
+        throw new Error("We couldn't delete the project. Archive it instead.");
       }
       const all = [
         ...(paths ?? []).map((f) => `${project.id}/files/${f.name}`),
