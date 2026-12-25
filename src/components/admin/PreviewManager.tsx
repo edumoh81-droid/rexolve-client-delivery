@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { previewsQuery } from "@/lib/admin-data";
+import { removeStorageObjects } from "@/lib/storage-cleanup";
 import { STORAGE_BUCKET, type ProjectPreview } from "@/lib/types";
 import { previewFilesFrom, uploadPreview, type PickedItem } from "@/lib/upload-items";
 
@@ -59,13 +60,24 @@ export function PreviewManager({ projectId }: { projectId: string }) {
 
   async function remove(preview: ProjectPreview) {
     if (!window.confirm("Remove this preview from the client page?")) return;
-    const { error } = await supabase.from("project_previews").delete().eq("id", preview.id);
+    const { data, error } = await supabase.from("project_previews").delete().eq("id", preview.id).select("id").maybeSingle();
     if (error) {
       toast.error("We couldn't remove that preview.");
       return;
     }
-    await supabase.storage.from(STORAGE_BUCKET).remove([preview.storage_path]);
+    if (!data) {
+      toast.error("The preview was not removed. It may no longer exist or your access may have changed.");
+      return;
+    }
+    try {
+      await removeStorageObjects(supabase.storage.from(STORAGE_BUCKET), [preview.storage_path]);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: ["projects", projectId, "previews"] });
+      toast.error("The preview record was removed, but its private Storage object could not be deleted.");
+      return;
+    }
     await queryClient.invalidateQueries({ queryKey: ["projects", projectId, "previews"] });
+    toast.success("Preview removed");
   }
 
   return (

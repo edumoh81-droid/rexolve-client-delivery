@@ -7,3 +7,7 @@ export type ProjectStage = "draft" | "ready" | "delivered" | "archived";
 export function isProjectUnlocked(project: { status: ProjectStage }): boolean {
   return project.status === "ready" || project.status === "delivered";
 }
+
+export function isDeliveryExpired(expiresAt: string | null, now: number): boolean {
+  return expiresAt !== null && Date.parse(expiresAt) <= now;
+}

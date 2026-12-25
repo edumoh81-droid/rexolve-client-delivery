@@ -21,12 +21,10 @@ export type Database = {
           certificate_ownership_terms: string | null
           currency: string
           default_link_expiry_days: number | null
-          first_admin_bootstrapped: boolean
           id: boolean
           notify_admin_on_download: boolean
           notify_admin_on_payment: boolean
           notify_client_on_payment: boolean
-          owner_password_reset_applied: boolean
           product_name: string
           reference_prefix: string
           support_email: string | null
@@ -40,12 +38,10 @@ export type Database = {
           certificate_ownership_terms?: string | null
           currency?: string
           default_link_expiry_days?: number | null
-          first_admin_bootstrapped?: boolean
           id?: boolean
           notify_admin_on_download?: boolean
           notify_admin_on_payment?: boolean
           notify_client_on_payment?: boolean
-          owner_password_reset_applied?: boolean
           product_name?: string
           reference_prefix?: string
           support_email?: string | null
@@ -58,12 +54,10 @@ export type Database = {
           certificate_ownership_terms?: string | null
           currency?: string
           default_link_expiry_days?: number | null
-          first_admin_bootstrapped?: boolean
           id?: boolean
           notify_admin_on_download?: boolean
           notify_admin_on_payment?: boolean
           notify_client_on_payment?: boolean
-          owner_password_reset_applied?: boolean
           product_name?: string
           reference_prefix?: string
           support_email?: string | null
@@ -545,6 +539,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      rotate_delivery_link: {
+        Args: {
+          p_expires_at: string | null
+          p_project_id: string
+          p_token_ciphertext: string
+          p_token_hash: string
+        }
+        Returns: number
+      }
       confirm_payment: {
         Args: {
           _amount: number

@@ -205,6 +205,11 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
 
 function MyAccount() {
   const { admin } = Route.useRouteContext();
+  if (!admin) return null;
+  return <MyAccountForm admin={admin} />;
+}
+
+function MyAccountForm({ admin }: { admin: { id: string; email: string } }) {
   const queryClient = useQueryClient();
   const profile = useQuery({
     queryKey: ["my-profile", admin.id],
@@ -338,8 +343,8 @@ function Administrators() {
           <Label htmlFor="admin-password">Temporary password</Label>
           <Input
             id="admin-password"
-            type="text"
-            autoComplete="off"
+            type="password"
+            autoComplete="new-password"
             value={form.password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
           />

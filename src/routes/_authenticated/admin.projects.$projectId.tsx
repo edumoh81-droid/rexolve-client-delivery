@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { logAdminActivity, projectQuery } from "@/lib/admin-data";
+import { listStorageObjects, removeStorageObjects } from "@/lib/storage-cleanup";
 import { STORAGE_BUCKET, type Project, type ProjectStatus } from "@/lib/types";
 
 const TABS = ["details", "files", "previews", "link", "history"] as const;
@@ -122,32 +123,45 @@ function StatusActions({ project }: { project: Project }) {
       const { error } = await supabase.from("projects").update({ status }).eq("id", project.id);
       if (error) throw new Error("We couldn't update the project.");
       const label = { draft: "Moved back to draft", ready: "Marked ready for the client", delivered: "Marked delivered", archived: "Archived" };
-      await logAdminActivity(project.id, "status_changed", label[status]);
+      try {
+        await logAdminActivity(project.id, "status_changed", label[status]);
+        return true;
+      } catch {
+        return false;
+      }
     },
-    onSuccess: async () => {
+    onSuccess: async (activityLogged) => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Project updated");
+      if (!activityLogged) toast.error("Project status changed, but its activity history entry could not be recorded.");
     },
     onError: (e) => toast.error(e.message),
   });
 
   const remove = useMutation({
-    mutationFn: async () => {
-      const { data: paths } = await supabase.storage.from(STORAGE_BUCKET).list(`${project.id}/files`, { limit: 1000 });
-      const { data: previewPaths } = await supabase.storage.from(STORAGE_BUCKET).list(`${project.id}/previews`, { limit: 1000 });
-      const { error } = await supabase.from("projects").delete().eq("id", project.id);
+    mutationFn: async (): Promise<string | null> => {
+      const bucket = supabase.storage.from(STORAGE_BUCKET);
+      const paths = await listStorageObjects(bucket, project.id);
+      const { data, error } = await supabase.from("projects").delete().eq("id", project.id).select("id").maybeSingle();
       if (error) {
         throw new Error("We couldn't delete the project. Archive it instead.");
       }
-      const all = [
-        ...(paths ?? []).map((f) => `${project.id}/files/${f.name}`),
-        ...(previewPaths ?? []).map((f) => `${project.id}/previews/${f.name}`),
-      ];
-      if (all.length > 0) await supabase.storage.from(STORAGE_BUCKET).remove(all);
+      if (!data) throw new Error("The project was not deleted. It may no longer exist or your access may have changed.");
+      try {
+        await removeStorageObjects(bucket, paths);
+        return null;
+      } catch (cleanupError) {
+        const reason = cleanupError instanceof Error ? cleanupError.message : "Storage cleanup failed.";
+        return reason;
+      }
     },
-    onSuccess: async () => {
+    onSuccess: async (cleanupError) => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toast.success("Project deleted");
+      if (cleanupError) {
+        toast.error(`Project deleted, but its private Storage files could not all be removed. ${cleanupError}`);
+      } else {
+        toast.success("Project deleted");
+      }
       await navigate({ to: "/admin/projects" });
     },
     onError: (e) => toast.error(e.message),

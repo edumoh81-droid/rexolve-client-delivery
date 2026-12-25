@@ -1,3 +1,4 @@
+import "@tanstack/react-start/server-only";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ensureCertificate } from "@/lib/certificates.server";
 import { isProjectUnlocked } from "@/lib/delivery-rules";
@@ -41,7 +42,7 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
   const { project, token } = resolved;
   if (!isProjectUnlocked(project)) return { state: "unavailable", reason: "unavailable" };
 
-  const [{ data: files }, { data: previews }, { data: settings }, { data: certificate }] = await Promise.all([
+  const [filesResult, previewsResult, settingsResult, certificateResult] = await Promise.all([
     supabaseAdmin
       .from("project_files")
       .select("id, name, description, category, size_bytes, mime_type")
@@ -57,35 +58,42 @@ export async function loadDelivery(rawToken: string, track: boolean): Promise<Po
     supabaseAdmin.from("admin_settings").select("product_name, tagline, support_email").maybeSingle(),
     supabaseAdmin.from("delivery_certificates").select("*").eq("project_id", project.id).maybeSingle(),
   ]);
+  if (filesResult.error || previewsResult.error || settingsResult.error || certificateResult.error) {
+    throw new Error("Could not load delivery details");
+  }
+  const files = filesResult.data;
+  const previews = previewsResult.data;
+  const settings = settingsResult.data;
+  const certificate = certificateResult.data;
 
   let previewUrls: { id: string; kind: "screenshot" | "video"; url: string; caption: string | null }[] = [];
   if (previews && previews.length > 0) {
-    const { data: signed } = await supabaseAdmin.storage
+    const { data: signed, error } = await supabaseAdmin.storage
       .from(STORAGE_BUCKET)
       .createSignedUrls(
         previews.map((p) => p.storage_path),
         60 * 60,
       );
-    previewUrls = previews.flatMap((p, i) => {
-      const url = signed?.[i]?.signedUrl;
-      if (!url) return [];
-      return [
-        {
-          id: p.id,
-          kind: p.kind === "video" ? ("video" as const) : ("screenshot" as const),
-          url: toBrowserUrl(url),
-          caption: p.caption,
-        },
-      ];
+    if (error || !signed) throw new Error("Could not prepare project previews");
+    previewUrls = previews.map((p, i) => {
+      const url = signed[i]?.signedUrl;
+      if (!url) throw new Error("Could not prepare project previews");
+      return {
+        id: p.id,
+        kind: p.kind === "video" ? ("video" as const) : ("screenshot" as const),
+        url: toBrowserUrl(url),
+        caption: p.caption,
+      };
     });
   }
 
   if (track) {
     const last = token.last_accessed_at ? new Date(token.last_accessed_at).getTime() : 0;
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("delivery_tokens")
       .update({ access_count: token.access_count + 1, last_accessed_at: new Date().toISOString() })
       .eq("id", token.id);
+    if (error) throw new Error("Could not update delivery access details");
     if (Date.now() - last > ACCESS_LOG_GAP_MS) {
       await logActivity({ project_id: project.id, type: "link_accessed", actor: "client", message: "Delivery link opened" });
     }
@@ -136,12 +144,13 @@ export async function createDownload(input: { token: string; fileId: string }): 
   if (!resolved.ok) return { ok: false, error: "This delivery link is no longer active." };
   const { project, token } = resolved;
   if (!isProjectUnlocked(project)) return { ok: false, error: "This delivery isn't available yet." };
-  const { data: file } = await supabaseAdmin
+  const { data: file, error: fileError } = await supabaseAdmin
     .from("project_files")
     .select("id, name, storage_path")
     .eq("id", input.fileId)
     .eq("project_id", project.id)
     .maybeSingle();
+  if (fileError) return { ok: false, error: "Could not check the requested file." };
   if (!file) return { ok: false, error: "File not found." };
   const downloadName = file.name.split("/").pop() ?? file.name;
   const { data: signed, error } = await supabaseAdmin.storage
@@ -151,20 +160,40 @@ export async function createDownload(input: { token: string; fileId: string }): 
     console.error("signed url failed", error?.message);
     return { ok: false, error: "Could not prepare the download. Please try again." };
   }
-  await supabaseAdmin.from("download_logs").insert({
+  const { error: logError } = await supabaseAdmin.from("download_logs").insert({
     project_id: project.id,
     file_id: file.id,
     delivery_token_id: token.id,
     file_name: file.name,
     project_reference: project.reference,
   });
-  await logActivity({ project_id: project.id, type: "file_downloaded", actor: "client", message: `Downloaded ${file.name}` });
+  if (logError) {
+    console.error("download log failed", logError.message);
+    return { ok: false, error: "Could not record this download. Please try again." };
+  }
+  try {
+    await logActivity({
+      project_id: project.id,
+      type: "file_downloaded",
+      actor: "client",
+      message: `Downloaded ${file.name}`,
+    });
+  } catch {
+    return {
+      ok: false,
+      error: "The download was recorded, but project activity could not be saved. No download link was issued.",
+    };
+  }
   if (!project.delivered_at) {
-    await supabaseAdmin
+    const { error: projectError } = await supabaseAdmin
       .from("projects")
       .update({ delivered_at: new Date().toISOString(), status: "delivered" })
       .eq("id", project.id)
       .is("delivered_at", null);
+    if (projectError) {
+      console.error("delivery status update failed", projectError.message);
+      throw new Error("Could not update delivery status");
+    }
   }
   return { ok: true, url: toBrowserUrl(signed.signedUrl), name: file.name };
 }
@@ -187,11 +216,12 @@ export async function issueClientCertificate(rawToken: string) {
 }
 
 export async function lookupCertificate(code: string) {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("delivery_certificates")
     .select("issued_at, snapshot")
     .eq("verification_code", code.trim().toUpperCase())
     .maybeSingle();
+  if (error) throw new Error("Could not verify the certificate");
   if (!data) return { valid: false as const };
   const snapshot = data.snapshot as unknown as CertificateSnapshot;
   return {

@@ -7,26 +7,41 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data } = await supabase.auth.getUser();
+    const { data, error: authError } = await supabase.auth.getUser();
     const user = data.user;
-    if (!user) throw redirect({ to: "/auth" });
-    const [{ data: isAdmin }, { data: profile }] = await Promise.all([
-      supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }),
-      supabase.from("profiles").select("full_name, must_change_password").eq("id", user.id).maybeSingle(),
-    ]);
-    if (isAdmin !== true) {
-      await supabase.auth.signOut();
-      throw redirect({ to: "/auth" });
+    if (authError || !user) {
+      if (location.pathname.replace(/\/+$/, "") === "/admin") return { admin: null };
+      throw redirect({ to: "/admin" });
     }
+
+    const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", {
+      _user_id: user.id,
+      _role: "admin",
+    });
+    if (roleError) throw new Error("Could not verify administrator permissions");
+    if (isAdmin !== true) {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw new Error("Could not clear the unauthorized session");
+      if (location.pathname.replace(/\/+$/, "") === "/admin") return { admin: null };
+      throw redirect({ to: "/admin" });
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("full_name, must_change_password")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileError || !profile) throw new Error("Could not load the administrator profile");
+
     const changePath = "/admin/change-password";
-    if (profile?.must_change_password && location.pathname.replace(/\/+$/, "") !== changePath) {
+    if (profile.must_change_password && location.pathname.replace(/\/+$/, "") !== changePath) {
       throw redirect({ to: changePath });
     }
     return {
       admin: {
         id: user.id,
         email: user.email ?? "",
-        mustChangePassword: profile?.must_change_password ?? false,
+        mustChangePassword: profile.must_change_password,
       },
     };
   },
@@ -36,6 +51,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { admin } = Route.useRouteContext();
+  if (!admin) return <Outlet />;
   return (
     <AdminShell email={admin.email}>
       <Outlet />

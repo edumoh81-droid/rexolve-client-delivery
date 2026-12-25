@@ -102,11 +102,18 @@ export function ProjectForm({
     setBusy(intent);
     let saved: Project | null = null;
     let failure: string | null = null;
+    let activityLogFailed = false;
     if (project) {
       const { data, error: e } = await supabase.from("projects").update(values).eq("id", project.id).select("*").single();
       saved = data;
       failure = e?.message ?? null;
-      if (saved) await logAdminActivity(saved.id, "project_updated", "Project details updated");
+      if (saved) {
+        try {
+          await logAdminActivity(saved.id, "project_updated", "Project details updated");
+        } catch {
+          activityLogFailed = true;
+        }
+      }
     } else {
       const { data: userData } = await supabase.auth.getUser();
       const { data, error: e } = await supabase
@@ -125,6 +132,7 @@ export function ProjectForm({
     await queryClient.invalidateQueries({ queryKey: ["projects"] });
     await queryClient.invalidateQueries({ queryKey: ["activity"] });
     toast.success(project ? "Project saved" : status === "draft" ? "Draft saved" : "Project created");
+    if (activityLogFailed) toast.error("Project changes were saved, but the activity history entry could not be recorded.");
     onSaved(saved);
   }
 

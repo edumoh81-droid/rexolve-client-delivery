@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { filesQuery, logAdminActivity } from "@/lib/admin-data";
 import { fileTypeLabel, formatBytes } from "@/lib/format";
 import { FILE_CATEGORIES, STORAGE_BUCKET, type FileCategory, type ProjectFile } from "@/lib/types";
+import { removeStorageObjects } from "@/lib/storage-cleanup";
 import { startDownload } from "@/lib/upload";
 import { uploadDeliverable, type PickedItem, type UploadStage } from "@/lib/upload-items";
 
@@ -64,7 +65,11 @@ export function FileManager({ projectId }: { projectId: string }) {
     }
     setBusy(false);
     if (stored > 0) {
-      await logAdminActivity(projectId, "files_uploaded", `${stored} file${stored === 1 ? "" : "s"} uploaded`);
+      try {
+        await logAdminActivity(projectId, "files_uploaded", `${stored} file${stored === 1 ? "" : "s"} uploaded`);
+      } catch {
+        toast.error("Files were uploaded, but the activity history entry could not be recorded.");
+      }
       await queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
     }
   }
@@ -77,15 +82,31 @@ export function FileManager({ projectId }: { projectId: string }) {
 
   async function remove(file: ProjectFile) {
     if (!window.confirm(`Delete "${file.name}"? Clients will no longer be able to download it.`)) return;
-    const { error } = await supabase.from("project_files").delete().eq("id", file.id);
+    const { data, error } = await supabase.from("project_files").delete().eq("id", file.id).select("id").maybeSingle();
     if (error) {
       toast.error("We couldn't delete that file.");
       return;
     }
-    await supabase.storage.from(STORAGE_BUCKET).remove([file.storage_path]);
-    await logAdminActivity(projectId, "file_deleted", `Deleted ${file.name}`);
+    if (!data) {
+      toast.error("The file was not deleted. It may no longer exist or your access may have changed.");
+      return;
+    }
+    try {
+      await removeStorageObjects(supabase.storage.from(STORAGE_BUCKET), [file.storage_path]);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
+      toast.error("The file record was deleted, but its private Storage object could not be removed.");
+      return;
+    }
+    let activityLogFailed = false;
+    try {
+      await logAdminActivity(projectId, "file_deleted", `Deleted ${file.name}`);
+    } catch {
+      activityLogFailed = true;
+    }
     await queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
     toast.success("File deleted");
+    if (activityLogFailed) toast.error("File was deleted, but the activity history entry could not be recorded.");
   }
 
   async function download(file: ProjectFile) {

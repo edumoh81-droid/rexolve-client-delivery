@@ -2,6 +2,7 @@ import { Zip, ZipPassThrough } from "fflate";
 import { supabase } from "@/integrations/supabase/client";
 import { STORAGE_BUCKET, type FileCategory } from "@/lib/types";
 import { storagePath, uploadPrivateFile } from "@/lib/upload";
+import { removeStorageObjects } from "@/lib/storage-cleanup";
 
 type FolderFile = { path: string; file: File };
 export type PickedItem =
@@ -145,7 +146,13 @@ async function saveDeliverable(input: {
     sort_order: input.sortOrder,
   });
   if (error) {
-    await supabase.storage.from(STORAGE_BUCKET).remove([path]);
+    try {
+      await removeStorageObjects(supabase.storage.from(STORAGE_BUCKET), [path]);
+    } catch (cleanupError) {
+      const cleanupMessage = cleanupError instanceof Error ? cleanupError.message : "Storage cleanup failed.";
+      console.error("deliverable upload compensation failed", { databaseError: error.message, cleanupError });
+      throw new Error(`The file record could not be saved, and its uploaded Storage object could not be removed. ${cleanupMessage}`);
+    }
     throw new Error(error.message);
   }
 }
@@ -220,7 +227,13 @@ export async function uploadPreview(projectId: string, file: File, sortOrder: nu
     sort_order: sortOrder,
   });
   if (error) {
-    await supabase.storage.from(STORAGE_BUCKET).remove([path]);
+    try {
+      await removeStorageObjects(supabase.storage.from(STORAGE_BUCKET), [path]);
+    } catch (cleanupError) {
+      const cleanupMessage = cleanupError instanceof Error ? cleanupError.message : "Storage cleanup failed.";
+      console.error("preview upload compensation failed", { databaseError: error.message, cleanupError });
+      throw new Error(`The preview record could not be saved, and its uploaded Storage object could not be removed. ${cleanupMessage}`);
+    }
     throw new Error(error.message);
   }
 }

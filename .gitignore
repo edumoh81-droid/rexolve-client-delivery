@@ -15,10 +15,22 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
-
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.secret
+*.secrets
+*.pem
+*.key
+/backups/
+**/backups/
+*.backup
+*.backup.zip
+*.dump
+*.dump.gz
+.vercel/
+supabase/.temp/
 
 # Editor directories and files
 .vscode/*

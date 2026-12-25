@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Folder, File as FileIcon, X } from "lucide-react";
+import { toast } from "sonner";
 import { DropZone } from "@/components/admin/DropZone";
 import { UploadList, type UploadItem } from "@/components/admin/FileManager";
 import { PageHeader, Panel, PanelHeader } from "@/components/admin/page";
@@ -87,7 +88,11 @@ function NewProjectPage() {
       }
     }
     if (stored > 0) {
-      await logAdminActivity(project.id, "files_uploaded", `${stored} file${stored === 1 ? "" : "s"} uploaded`);
+      try {
+        await logAdminActivity(project.id, "files_uploaded", `${stored} file${stored === 1 ? "" : "s"} uploaded`);
+      } catch {
+        toast.error("Project files were uploaded, but the activity history entry could not be recorded.");
+      }
     }
     await queryClient.invalidateQueries({ queryKey: ["projects", project.id] });
     if (failed === 0) await open(project);

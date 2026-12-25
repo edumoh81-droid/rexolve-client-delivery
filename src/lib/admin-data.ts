@@ -117,5 +117,11 @@ export const settingsQuery = queryOptions({
 });
 
 export async function logAdminActivity(projectId: string, type: string, message: string) {
-  await supabase.from("project_activity").insert({ project_id: projectId, type, actor: "admin", message });
+  const { error } = await supabase
+    .from("project_activity")
+    .insert({ project_id: projectId, type, actor: "admin", message });
+  if (error) {
+    console.error("admin activity log failed", error.message);
+    throw new Error("Could not save the project activity entry.");
+  }
 }

@@ -1,5 +1,7 @@
+import "@tanstack/react-start/server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { isDeliveryExpired } from "@/lib/delivery-rules";
 import type { DeliveryToken, Project } from "@/lib/types";
 
 export function generateToken() {
@@ -45,7 +47,7 @@ export async function resolveDelivery(rawToken: string): Promise<ResolvedDeliver
   if (error) throw new Error("Could not check the delivery link");
   if (!token) return { ok: false, reason: "invalid" };
   if (token.status !== "active") return { ok: false, reason: "revoked" };
-  if (token.expires_at && new Date(token.expires_at).getTime() < Date.now()) {
+  if (isDeliveryExpired(token.expires_at, Date.now())) {
     return { ok: false, reason: "expired" };
   }
   const { data: project, error: projectError } = await supabaseAdmin
@@ -74,7 +76,10 @@ export async function logActivity(entry: {
     message: entry.message,
     metadata: entry.metadata ?? {},
   });
-  if (error) console.error("activity log failed", error.message);
+  if (error) {
+    console.error("activity log failed", error.message);
+    throw new Error("Could not record project activity");
+  }
 }
 
 /** Signed URLs come back on the server's backend address; the browser needs the public one. */

@@ -1,3 +1,4 @@
+import "@tanstack/react-start/server-only";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logActivity } from "@/lib/delivery.server";
@@ -17,14 +18,15 @@ function verificationCode() {
 
 /** Issues the certificate once per project; later calls return the same one. */
 export async function ensureCertificate(project: Project, actor: "admin" | "client"): Promise<Certificate> {
-  const { data: existing } = await supabaseAdmin
+  const { data: existing, error: existingError } = await supabaseAdmin
     .from("delivery_certificates")
     .select("*")
     .eq("project_id", project.id)
     .maybeSingle();
+  if (existingError) throw new Error("Could not check the existing delivery certificate");
   if (existing) return existing;
 
-  const [{ data: files }, { data: settings }] = await Promise.all([
+  const [filesResult, settingsResult] = await Promise.all([
     supabaseAdmin
       .from("project_files")
       .select("name, category, size_bytes")
@@ -33,6 +35,9 @@ export async function ensureCertificate(project: Project, actor: "admin" | "clie
       .order("sort_order"),
     supabaseAdmin.from("admin_settings").select("*").maybeSingle(),
   ]);
+  if (filesResult.error || settingsResult.error) throw new Error("Could not load certificate details");
+  const files = filesResult.data;
+  const settings = settingsResult.data;
   const snapshot: CertificateSnapshot = {
     client_name: project.client_name,
     client_organization: project.client_organization,
@@ -50,19 +55,24 @@ export async function ensureCertificate(project: Project, actor: "admin" | "clie
     .select("*")
     .single();
   if (error || !created) {
-    const { data: again } = await supabaseAdmin
+    const { data: again, error: retryError } = await supabaseAdmin
       .from("delivery_certificates")
       .select("*")
       .eq("project_id", project.id)
       .maybeSingle();
+    if (retryError) throw new Error("Could not verify the delivery certificate");
     if (again) return again;
     throw new Error("Could not issue the certificate");
   }
-  await logActivity({
-    project_id: project.id,
-    type: "certificate_issued",
-    actor,
-    message: "Delivery certificate issued",
-  });
+  try {
+    await logActivity({
+      project_id: project.id,
+      type: "certificate_issued",
+      actor,
+      message: "Delivery certificate issued",
+    });
+  } catch {
+    throw new Error("The delivery certificate was issued, but its activity entry could not be saved.");
+  }
   return created;
 }

@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { completePasswordChange } from "@/lib/admin.functions";
 import { newPassword } from "@/lib/password";
 
 export const Route = createFileRoute("/_authenticated/admin/change-password")({
@@ -16,8 +18,18 @@ export const Route = createFileRoute("/_authenticated/admin/change-password")({
 
 function ChangePasswordPage() {
   const { admin } = Route.useRouteContext();
+  if (!admin) return null;
+  return <ChangePasswordForm admin={admin} />;
+}
+
+function ChangePasswordForm({
+  admin,
+}: {
+  admin: { id: string; email: string; mustChangePassword: boolean };
+}) {
   const router = useRouter();
   const navigate = useNavigate();
+  const completeChange = useServerFn(completePasswordChange);
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -38,12 +50,13 @@ function ChangePasswordPage() {
       setBusy(false);
       return setError(updateError.message);
     }
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .update({ must_change_password: false })
-      .eq("id", admin.id);
+    try {
+      await completeChange();
+    } catch {
+      setBusy(false);
+      return setError("Password changed, but we couldn't finish updating your account. Try again.");
+    }
     setBusy(false);
-    if (profileError) return setError("Password changed, but we couldn't finish updating your account. Try again.");
     toast.success("Password changed");
     await router.invalidate();
     await navigate({ to: "/admin", replace: true });

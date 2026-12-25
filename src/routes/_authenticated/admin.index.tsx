@@ -7,8 +7,10 @@ import { EmptyState, LoadError, PageHeader, Panel, PanelHeader, RowsSkeleton } f
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdminSignIn } from "@/components/admin/AdminSignIn";
 import { downloadsQuery, projectsQuery, recentActivityQuery } from "@/lib/admin-data";
 import { formatDateTime } from "@/lib/format";
+import { Route as AuthenticatedRoute } from "./route";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({ meta: [{ title: "Overview — Rexolve Drop" }] }),
@@ -18,6 +20,12 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 const chartConfig = { count: { label: "Downloads", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 function OverviewPage() {
+  const { admin } = AuthenticatedRoute.useRouteContext();
+  if (!admin) return <AdminSignIn />;
+  return <AdminOverview />;
+}
+
+function AdminOverview() {
   const projects = useQuery(projectsQuery);
   const downloads = useQuery(downloadsQuery);
   const activity = useQuery(recentActivityQuery);

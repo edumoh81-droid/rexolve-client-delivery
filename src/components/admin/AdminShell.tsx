@@ -20,6 +20,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { supabase } from "@/integrations/supabase/client";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const NAV = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -131,10 +132,14 @@ export function AdminShell({ email, children }: { email: string; children: React
   const [mobileOpen, setMobileOpen] = useState(false);
 
   async function signOut() {
+    const { error } = await supabase.auth.signOut();
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
-    await navigate({ to: "/auth", replace: true });
+    if (error) {
+      toast.error("We couldn't sign you out. Please try again.");
+      return;
+    }
+    await navigate({ to: "/admin", replace: true });
   }
 
   const account = (
