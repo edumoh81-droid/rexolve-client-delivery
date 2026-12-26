@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { generateDeliveryLink, getDeliveryLink, revokeDeliveryLink } from "@/lib/admin.functions";
 import { settingsQuery } from "@/lib/admin-data";
-import { createPublicDeliveryUrl } from "@/lib/delivery-url";
+import { createPublicDeliveryUrl, isValidPublicDeliveryOrigin } from "@/lib/delivery-url";
 import { formatDateTime } from "@/lib/format";
 import type { Project } from "@/lib/types";
 
@@ -91,7 +91,7 @@ export function DeliveryLinkPanel({ project }: { project: Project }) {
   const active = link.data?.active ?? null;
   const configuredAppUrl = import.meta.env["VITE_APP_URL"]?.trim();
   const url = active ? createPublicDeliveryUrl(active.token, configuredAppUrl) : null;
-  const canCreatePublicUrl = Boolean(url);
+  const canCreatePublicUrl = isValidPublicDeliveryOrigin(configuredAppUrl);
 
   useEffect(() => {
     let cancelled = false;

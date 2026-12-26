@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPublicDeliveryUrl } from "@/lib/delivery-url";
+import { createPublicDeliveryUrl, isValidPublicDeliveryOrigin } from "@/lib/delivery-url";
 
 describe("createPublicDeliveryUrl", () => {
   it("uses the configured app origin instead of a preview origin", () => {
@@ -20,5 +20,18 @@ describe("createPublicDeliveryUrl", () => {
 
   it("does not produce a URL when neither origin is available", () => {
     expect(createPublicDeliveryUrl("private-token")).toBeNull();
+  });
+});
+
+describe("isValidPublicDeliveryOrigin", () => {
+  it("accepts a valid production origin before a delivery token exists", () => {
+    expect(isValidPublicDeliveryOrigin("https://drop.example.com")).toBe(true);
+  });
+
+  it("rejects origins that cannot be used for public links", () => {
+    expect(isValidPublicDeliveryOrigin()).toBe(false);
+    expect(isValidPublicDeliveryOrigin("http://localhost:3000")).toBe(false);
+    expect(isValidPublicDeliveryOrigin("https://preview.lovableproject.com")).toBe(false);
+    expect(isValidPublicDeliveryOrigin("https://drop.example.com/path")).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-export function createPublicDeliveryUrl(token: string, configuredAppUrl?: string): string | null {
+function parsePublicDeliveryOrigin(configuredAppUrl?: string): URL | null {
   const baseUrl = configuredAppUrl?.trim();
   if (!baseUrl) return null;
 
@@ -18,11 +18,22 @@ export function createPublicDeliveryUrl(token: string, configuredAppUrl?: string
     }
     if (url.pathname !== "/" || url.search || url.hash) return null;
 
-    url.pathname = `/delivery/${encodeURIComponent(token)}`;
-    url.search = "";
-    url.hash = "";
-    return url.toString();
+    return url;
   } catch {
     return null;
   }
+}
+
+export function isValidPublicDeliveryOrigin(configuredAppUrl?: string): boolean {
+  return parsePublicDeliveryOrigin(configuredAppUrl) !== null;
+}
+
+export function createPublicDeliveryUrl(token: string, configuredAppUrl?: string): string | null {
+  const url = parsePublicDeliveryOrigin(configuredAppUrl);
+  if (!url) return null;
+
+  url.pathname = `/delivery/${encodeURIComponent(token)}`;
+  url.search = "";
+  url.hash = "";
+  return url.toString();
 }
